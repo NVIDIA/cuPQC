@@ -85,6 +85,16 @@ ls $CUPQC_SDK_DIR/lib      # Should show library files
 For detailed installation, see the [Getting Started Guide](https://docs.nvidia.com/cuda/cupqc/guides/getting_started.html).
 
 
+## Jetson Xavier NX (sm_72) — Not Supported by cuPQC
+
+The cuPQC SDK does **not** run on Jetson Xavier NX (or AGX Xavier), and this cannot be fixed by configuration:
+
+- **No sm_72 device code:** the SDK libraries ship device code only as LTO-IR for sm_80, sm_86, sm_89 and sm_90 (no SASS, no PTX).
+- **CUDA version ceiling:** cuPQC requires CUDA 12.8+, but Xavier is limited to JetPack 5.x, where the CUDA Upgrade Package stops at CUDA 12.2 ([CUDA for Tegra App Note](https://docs.nvidia.com/cuda/cuda-for-tegra-appnote/index.html), Table 6).
+
+A plan for an independent sm_72 implementation (scope decisions, toolchain, test vectors, Volta constraints, GPU side-channel rules and per-primitive work tracks) is in **[docs/xavier-nx-port/CHECKLIST.md](docs/xavier-nx-port/CHECKLIST.md)**. It is a planning document; nothing in it is implemented yet.
+
+
 ## Documentation & Resources
 **Official Resources**
 - [Product Page](https://developer.nvidia.com/cupqc) - Overview, features, and performance
