@@ -1,237 +1,221 @@
-# Jetson Xavier NX (sm_72) PQC Port — Project Checklist
+# Jetson Xavier NX (sm_72) GPU PQC — Proof-of-Concept Checklist
 
 Status: planning document. Nothing here is implemented yet.
-Last researched: 2026-12-04.
+Last researched: 2026-12-04. Revision 2 (scope and priorities decided — see §0).
 
-## Why this project exists (the constraint, verified)
+## Why a full rewrite is required (verified)
 
-The NVIDIA cuPQC SDK cannot run on Jetson Xavier NX. Two independent blockers, each sufficient on its own:
+The NVIDIA cuPQC SDK cannot run on Jetson Xavier NX, and nothing from it can be recompiled for it:
 
 1. **No sm_72 device code.** Every object in `libcupqc-{pk,hash,ntt,bigint}.a` (SDK 0.6.0 aarch64, 510 objects) carries device code only as LTO-IR (fatbin kind 8) for sm_80, sm_86, sm_89, sm_90. No SASS, no PTX. LTO-IR cannot be linked for an older architecture.
-2. **Toolchain ceiling.** cuPQC requires CUDA ≥ 12.8. Xavier's last line is JetPack 5.1.x (CUDA 11.4); the CUDA for Tegra App Note, Table 6, allows the CUDA Upgrade Package only up to **12.2** on JetPack 5.x ("12.3 onwards: X"). JetPack 6+ does not support Xavier. CUDA 13.0 removed Volta entirely.
+2. **Toolchain ceiling.** cuPQC requires CUDA ≥ 12.8. Xavier's last line is JetPack 5.1.x (CUDA 11.4); the CUDA for Tegra App Note, Table 6, allows the CUDA Upgrade Package only up to **12.2** on JetPack 5.x. JetPack 6+ does not support Xavier. CUDA 13.0 removed Volta.
+3. **Source is closed and the license forbids extraction.** The SDK license prohibits reverse engineering, decompiling, or attempting to obtain source. The headers are proprietary.
 
-Option chosen: **write an independent CUDA implementation that targets sm_72.**
+Therefore: **independent CUDA implementation targeting sm_72, written from the public standards and permissively licensed references.** The example programs in this repo must also be rewritten against the new API.
 
-## What we are replacing — inventory of the cuPQC API surface
+## 0. Decisions (resolved)
 
-Derived from the SDK 0.6.0 public headers and the 13 example/application sources in this repo. Every row is a separate, droppable track (see §0.1).
+| Question | Decision | Consequence for this plan |
+|---|---|---|
+| Scope | **All tracks**, delivered **easy → hard** | Milestones M3–M10 below, in difficulty order |
+| Project type | **Proof of concept / MVP** | Optimize for "working and correct on sm_72" first, speed second, hardening last |
+| Threat model | **Not a priority for PoC** | Side-channel hardening moved to §6 "Deferred hardening"; only cheap hygiene items kept in-line |
+| FIPS 140-3 | **Not required** | No validation work; ACVP vectors kept purely as correctness tests |
+| Go/no-go benchmark | **Not a gate** — goal is GPU acceleration on the Xavier | CPU baseline kept as a *measurement* (M2) so "accelerated" can be quantified; never blocks work |
+| "Compatibility" | Assumed: **standards-compatible outputs** (bit-exact vs FIPS / NIST vectors) **required**; **API shaped like cuPQC's usage pattern** (one block per op, workspace, batch) but own names/headers | Avoids cloning NVIDIA's proprietary headers. ☐ Owner to confirm, or request strict API compatibility (needs legal check) |
 
-| Library | Feature | Variants in cuPQC 0.6.0 | Used by examples in this repo |
+### Difficulty ranking (easy → hard) and why
+
+| Rank | Track | Size (rough guess) | Depends on | Why this position |
+|---|---|---|---|---|
+| 1 | SHA-2 | S | — | Pure 32/64-bit word ops, tiny state, decades of vectors |
+| 2 | Keccak / SHA-3 / SHAKE | S | — | Simple permutation; XOF interface slightly more work. **Unlocks ML-KEM & ML-DSA** |
+| 3 | Poseidon2 (BabyBear / KoalaBear) | S–M | — | Easy arithmetic; the risk is pinning exact constants/variants |
+| 4 | Merkle trees | M | 1–3 | Multi-kernel orchestration, memory planning, proofs |
+| 5 | ML-KEM 512/768/1024 | M–L | 2 | Small NTT (q = 3329), clear spec, ACVP vectors |
+| 6 | Generic NTT (2^2…2^24, any prime) | M–L | — | Large staged transforms, multiple precisions, global-memory passes |
+| 7 | ML-DSA 44/65/87 | L | 2 | Rejection loop, many encodings, matrix too big for shared memory at level 87 |
+| 8 | BigInt (32…4096 bit, TPI 1…32) | L–XL | — | Huge configuration matrix; cuPQC ships 492 width/TPI builds |
+
+Note: ranks 5 and 6 are close; ML-KEM goes first because it is the core PQC deliverable.
+
+## Inventory — what the cuPQC API covers (target surface)
+
+| Library | Feature | Variants in cuPQC 0.6.0 | Example in this repo to re-create |
 |---|---|---|---|
-| PK | ML-KEM (FIPS 203) | 512 / 768 / 1024 × Keygen, Encaps, Decaps | `examples/public_key/example_ml_kem.cu` (512) |
-| PK | ML-DSA (FIPS 204) | 44 / 65 / 87 × Keygen, Sign, Verify; context string; `internal_api` flag | `examples/public_key/example_ml_dsa.cu` |
-| Hash | SHA-2 | 224, 256, 384, 512, 512/224, 512/256 | `example_sha2.cu` |
-| Hash | SHA-3 / SHAKE | SHA3-224/256/384/512, SHAKE128/256 | `example_sha3.cu` |
-| Hash | Poseidon2 | BabyBear & KoalaBear, width 16/24, capacity 8, plus `*Default` variants (8 total) | `example_poseidon2.cu`, Merkle examples, `applications/merkle_proof_poseidon2_bb` |
-| Hash | Merkle tree | N = 2 … 2^20 leaves single-block; 2^22 via multi-block subtrees; create leaf, generate tree/subtree, generate proof, verify proof | `example_merkle.cu`, `example_merkle_multi_block.cu`, `merkle_proof.cu` |
-| NTT | Forward / inverse NTT | Any prime, lengths 2^2 … 2^24, built-in BabyBear/KoalaBear roots, staged two-pass `SubSize<M>`, 16/32/64-bit precision | `example_ntt.cu`, `example_staged_ntt.cu` |
-| BigInt | Multi-precision ints | 32 … 4096 bits; Thread or Warp (TPI 1…32); add/mul/mod, Barrett, Montgomery, modinv, div | `example_bigint_{add,addmulmod,pihex}.cu` |
-| Host | C host API | `cupqc_host.h`: `cupqcKem*` / `cupqcDss*` batch calls | not used by examples |
-| Infra | Helpers | `make_workspace`, `get_entropy` (reads host `/dev/urandom`), `destroy_workspace`, `release_entropy` | all PK examples |
-
-Execution model to mirror (if kept): **one CUDA block = one cryptographic operation**, batch = grid size, per-op scratch in a global "workspace" buffer plus a block's shared memory.
+| Hash | SHA-2 | 224, 256, 384, 512, 512/224, 512/256 | `examples/hash/example_sha2.cu` |
+| Hash | SHA-3 / SHAKE | SHA3-224/256/384/512, SHAKE128/256 | `examples/hash/example_sha3.cu` |
+| Hash | Poseidon2 | BabyBear & KoalaBear × width 16/24 × capacity 8, plus `*Default` variants (8 total) | `examples/hash/example_poseidon2.cu` |
+| Hash | Merkle | N = 2…2^20 single-block; 2^22 multi-block; leaf, tree, subtree, proof, verify | `example_merkle.cu`, `example_merkle_multi_block.cu`, `applications/merkle_proof_poseidon2_bb/merkle_proof.cu` |
+| PK | ML-KEM (FIPS 203) | 512/768/1024 × KeyGen, Encaps, Decaps | `examples/public_key/example_ml_kem.cu` |
+| NTT | Forward/inverse | any prime, 2^2…2^24, BabyBear/KoalaBear roots, staged `SubSize<M>`, 16/32/64-bit | `examples/ntt/example_ntt.cu`, `example_staged_ntt.cu` |
+| PK | ML-DSA (FIPS 204) | 44/65/87 × KeyGen, Sign, Verify; context string; internal API | `examples/public_key/example_ml_dsa.cu` |
+| BigInt | Multi-precision | 32…4096 bit; Thread / Warp (TPI 1…32); add, mul, mod, Barrett, Montgomery, modinv, div | `examples/bigint/example_bigint_{add,addmulmod,pihex}.cu` |
+| Host | C batch API | `cupqcKem*`, `cupqcDss*` | (none) |
 
 ---
 
-## 0. Decisions required before any code (blocking)
+## Milestones
 
-These are owner decisions. Each changes the plan materially.
+Each component milestone (M3–M10) has the same **exit criteria**:
+- [ ] Builds for `sm_72` with CUDA 11.4 (and 12.2 if installed); no sm_80+ features (§5).
+- [ ] Passes all listed test vectors **on the Xavier NX GPU**.
+- [ ] Differential test vs host oracle: ≥ 10^5 random cases, batch sizes 1, 7, 64, 1000, max.
+- [ ] `compute-sanitizer` memcheck + racecheck clean.
+- [ ] Benchmark recorded (ops/s, p50/p99 latency, end-to-end and kernel-only) next to the M2 CPU baseline.
+- [ ] Corresponding example program from the inventory re-created and running.
 
-### 0.1 Scope
-- [ ] Choose which tracks are in scope (tick per row of the inventory above). Rough relative size, a guess, not an estimate: Keccak/SHA-2 **S**, Poseidon2 **S–M**, Merkle **M**, ML-KEM **M–L**, ML-DSA **L**, generic NTT **M–L**, BigInt (full width/TPI matrix) **L–XL**.
-- [ ] Write down the concrete workload for each in-scope track: operation, parameter set, batch size per call, required ops/s, latency budget.
-- [ ] Note: ML-KEM and ML-DSA both depend on the Keccak/SHAKE track. Poseidon2-Merkle depends on Poseidon2. Nothing in PK depends on the generic NTT or BigInt tracks (the PK NTTs are small fixed-size ones).
+### M0 — Platform bring-up (Xavier NX)
+- [ ] Confirm JetPack 5.1.x / L4T r35.x; log `cat /etc/nv_tegra_release`, `nvcc --version`, `gcc --version`.
+- [ ] CUDA: use bundled **11.4** (default). Install CUDA Upgrade Package ≤ **12.2** only if a needed feature requires it. Never ≥ 12.3.
+- [ ] Confirm nvcc C++17 builds with host GCC (Ubuntu 20.04 → GCC 9).
+- [ ] Build and run CUDA `deviceQuery`; record: 6 SMs, 64 cores/SM, 48 KiB static shared/block, 65 536 regs/block, 2048 threads/SM.
+- [ ] Query and record `cudaDevAttrMaxSharedMemoryPerBlockOptin` (do not assume the opt-in limit).
+- [ ] Fix benchmark conditions: `sudo nvpmodel -m <mode>` (record which), `sudo jetson_clocks`, fan on; log `tegrastats` during runs.
+- [ ] Storage check: toolkit + vectors + build outputs (≥ 2 GB free).
+- [ ] Decide build host: native on NX (simple) vs x86 cross-compile with matching aarch64-Jetson CUDA (faster). Recommend native for PoC.
 
-### 0.2 Threat model
-- [ ] Who can run code on the Xavier besides you? (Co-located processes are the GPU side-channel attacker.)
-- [ ] Is physical access/power analysis in scope? (If yes, a GPU implementation is the wrong platform; stop and revisit.)
-- [ ] Are secret keys allowed to live in GPU-visible memory at all? On Xavier that memory is the same DRAM the CPU uses.
+### M1 — Repository skeleton, build, test harness
+- [ ] New tree, e.g. `xpqc/` (`include/`, `src/`, `tests/`, `bench/`, `examples/`, `third_party/`), with its own LICENSE + THIRD_PARTY_NOTICES.
+- [ ] CMake ≥ 3.20, `CMAKE_CUDA_ARCHITECTURES=72-real` (+ `compute_72` PTX optional), `-std=c++17 -O3 -lineinfo`, `-Xptxas -v` logged in CI. No `-arch=native`, no `--use_fast_math`.
+- [ ] Common runtime pieces (mirroring cuPQC's usage pattern, own names):
+  - [ ] `make_workspace<Op>(batch)` / `destroy_workspace` equivalents.
+  - [ ] Host entropy helper using `getrandom(2)` → device buffer (also the deterministic-entropy hook for tests).
+  - [ ] `CUDA_CHECK` error macro and a small public error enum.
+  - [ ] Batch launcher helper: grid = batch, block = op-specific thread count.
+- [ ] Test harness: vector loader (ACVP JSON + NIST `.rsp`), differential tester (GPU vs host oracle), CTest integration.
+- [ ] Benchmark harness: batch sweep, CUDA events for kernel time, wall clock for end-to-end, CSV output with toolchain + nvpmodel + clocks in the header.
+- [ ] CI on x86 (no GPU): compile-only for sm_72 with CUDA 11.4 and 12.2, run host-oracle unit tests, grep for forbidden sm_80+ intrinsics. GPU tests run on the NX (script or self-hosted runner).
 
-### 0.3 Compliance
-- [ ] Do you need FIPS 140-3 validation? A home-grown implementation will **not** be validated; CAVP algorithm testing (ACVP vectors) is necessary but not sufficient. If validation is mandatory, the GPU path can only be an unvalidated accelerator alongside a validated CPU module.
-- [ ] Do outputs need to interoperate bit-for-bit with another system (e.g. Plonky3 Poseidon2, cuPQC on an x86 server, a TLS stack)? This pins constants, encodings and API.
+### M2 — Host oracles & CPU baseline (measurement, not a gate)
+- [ ] Vendor host references (confirm each LICENSE first):
+  - [ ] **mlkem-native** and **mldsa-native** (pq-code-package; Apache-2.0 / ISC / MIT) — FIPS 203/204, portable C, AArch64 NEON backend.
+  - [ ] Small FIPS 180-4 SHA-2 and FIPS 202 Keccak reference in C (or from the above's FIPS-202 code).
+  - [ ] Poseidon2 reference for the exact parameters chosen (Plonky3 / HorizenLabs, Apache-2.0/MIT).
+  - [ ] GMP (host) for BigInt oracle; simple CPU NTT for NTT oracle.
+- [ ] Download test vectors:
+  - [ ] NIST ACVP-Server `gen-val/json-files`: ML-KEM keyGen + encapDecap, ML-DSA keyGen + sigGen + sigVer (final FIPS 203/204 revisions only; NIST warns draft-era vectors exist).
+  - [ ] NIST CAVP SHA-2 and SHA-3/SHAKE vectors (short, long, Monte Carlo).
+  - [ ] Poseidon2 vectors from the reference you pin in M5.
+- [ ] CPU baseline on the NX (same power mode as GPU runs): mlkem-native / mldsa-native NEON, SHA-2/SHA-3, Poseidon2 — single-core and 6-core throughput. This is the denominator for every "Nx speed-up" claim.
 
-### 0.4 API shape
-- [ ] Option A: own simple API (C or C++ host batch calls + `__device__` functions). Recommended.
-- [ ] Option B: mirror the cuPQC descriptor API (`ML_KEM_512() + Function<…>() + Block()`) so the existing examples compile with an include swap. **Caution:** the SDK headers are under NVIDIA's proprietary license ("Any use, reproduction… without an express license agreement… is strictly prohibited"). Do not copy, paraphrase line-by-line, or derive from them. Mirroring only the public call shape is a legal question — get advice before choosing B.
+### M3 — SHA-2 (rank 1, easiest)
+- [ ] `__device__` SHA-256 compression (32-bit) and SHA-512 compression (64-bit; on Volta, 64-bit add/rotate compile to 32-bit pairs — fine).
+- [ ] Variants: 224, 256, 384, 512, 512/224, 512/256 (IVs + truncation).
+- [ ] Incremental API per thread: reset / update / finalize / digest (same shape as cuPQC's).
+- [ ] Batched kernel: one thread per message (PoC); optional later: one warp per long message.
+- [ ] Vectors: NIST CAVP short/long/Monte Carlo for every variant.
+- [ ] Re-create `example_sha2`.
 
-### 0.5 Licensing of reused code
-- [ ] Prefer permissively licensed C references: **mlkem-native** / **mldsa-native** (pq-code-package; Apache-2.0 / ISC / MIT — confirm the LICENSE files), pq-crystals reference (CC0 / Apache-2.0; note round-3 Kyber, unmaintained).
-- [ ] **cuDilithium is GPL-3.0** — reading it for ideas is fine; copying code makes your project GPL-3.0. Decide explicitly.
-- [ ] **atpqc-cuda (MIT)** is round-3 Kyber, not FIPS 203 — usable as a design reference only; FIPS 203 changed key/ciphertext derivation details.
-- [ ] Never use anything derived from the cuPQC binaries. SDK license §: "Reverse engineer, decompile, or disassemble… nor attempt in any other manner to obtain source code" is prohibited.
+### M4 — Keccak / SHA-3 / SHAKE (rank 2)
+- [ ] `__device__` Keccak-f[1600], one thread per state (PoC). Benchmark native 64-bit lanes vs 32-bit bit-interleaved on sm_72; keep the faster.
+- [ ] Sponge with absorb/squeeze; SHA3-224/256/384/512 (pad `0x06`), SHAKE128/256 (pad `0x1F`), arbitrary output length, multi-squeeze.
+- [ ] Incremental API matching M3's shape.
+- [ ] Vectors: NIST SHA-3/SHAKE (0-length, rate-boundary lengths, long, Monte Carlo, variable output).
+- [ ] Expose as an internal building block for M7 and M9 (SHAKE128 stream for matrix sampling, SHAKE256 for PRF/CBD).
+- [ ] Re-create `example_sha3`.
 
-### 0.6 Go/no-go gate (do this before Phase 2)
-- [ ] Benchmark the **CPU** baseline on the actual Xavier NX (6× Carmel ARMv8.2, NEON): mlkem-native and mldsa-native with AArch64 backends (or liboqs), all in-scope parameter sets, single-core and 6-core.
-- [ ] Define a kill criterion, e.g. "GPU must beat 6-core CPU throughput by ≥ N× at the target batch size, end to end including transfers and launch." If the CPU already meets the requirement, stop: the GPU path adds side-channel surface and maintenance for nothing.
-- [ ] Record power mode (`nvpmodel -q`) and clocks for every number.
+### M5 — Poseidon2 (rank 3)
+- [ ] **Pin parameters before coding:** BabyBear p = 2^31 − 2^27 + 1, KoalaBear p = 2^31 − 2^24 + 1; widths 16 and 24; capacity 8; S-box degree (BabyBear x^7, KoalaBear x^3 — verify against chosen reference); full/partial round counts; round constants; external 4×4 MDS (cuPQC docs show BabyBear `[5 7 1 3; 4 6 1 1; 1 3 5 7; 1 1 4 6]`, KoalaBear `[2 3 1 1]` circulant); internal diagonal.
+- [ ] `*Default` variants (BBD / KBD): **semantics not found in the cuPQC docs reviewed.** For PoC, implement the non-Default variants from a public reference; treat Default as open. If cuPQC bit-compatibility is ever required, get reference outputs by running cuPQC (as licensed) on any Ampere+ GPU.
+- [ ] Take constants from the permissively licensed reference (Plonky3 / HorizenLabs), not from NVIDIA's doc tables.
+- [ ] 31-bit Montgomery arithmetic (`__umulhi` + 32-bit IMAD), sponge over `uint32_t`.
+- [ ] Vectors: from the pinned reference; differential vs host oracle.
+- [ ] Re-create `example_poseidon2`.
+
+### M6 — Merkle trees (rank 4)
+- [ ] Generic over hash (M3/M4/M5) and element type (`uint8_t`, `uint32_t`).
+- [ ] Leaf creation, level-by-level tree build: single block for small N; multi-kernel / subtree approach up to 2^20 and 2^22.
+- [ ] Define and document node layout, ordering, and serialization (needed for proofs and any interop).
+- [ ] Proof generation and verification.
+- [ ] Memory budget: 2^22 leaves × 32 B = 128 MiB leaves + ~128 MiB internal nodes; check against total NX RAM in use.
+- [ ] Re-create `example_merkle`, `example_merkle_multi_block`, and `applications/merkle_proof_poseidon2_bb` (end-to-end acceptance test).
+
+### M7 — ML-KEM, FIPS 203 (rank 5)
+- [ ] **Step 1 — fastest correct path:** compile mlkem-native's portable C as `__device__` code, **one thread per operation**. Pass ACVP vectors. This alone is a working GPU ML-KEM on Xavier.
+- [ ] **Step 2 — block-cooperative path** (the real acceleration, matching cuPQC's one-block-per-op model):
+  - [ ] NTT / inverse NTT, n = 256, q = 3329, primitive 256th root of unity ζ = 17; Montgomery/Barrett in 16/32-bit; bit-exact with FIPS 203 Alg. 9/10. One warp (or more) per polynomial.
+  - [ ] SampleNTT (SHAKE128 rejection sampling of Â), SamplePolyCBD_η (η = 2, 3).
+  - [ ] ByteEncode/Decode, Compress/Decompress (use multiply-shift, not division — correct *and* faster on GPU).
+  - [ ] K-PKE KeyGen/Encrypt/Decrypt → ML-KEM KeyGen(d, z), Encaps(m), Decaps with implicit rejection.
+  - [ ] Input checks per FIPS 203 §7.2/§7.3 (cheap; needed for vector pass-rate anyway).
+  - [ ] Parameter sets 512, 768, 1024 via templates.
+  - [ ] Thread count per block: start at 128 (cuPQC example default), tune.
+- [ ] Keep Step 1 as an on-device oracle for Step 2.
+- [ ] Vectors: ACVP keyGen + encapDecap, all three sets; negative tests (corrupted ciphertext → implicit-rejection key).
+- [ ] Re-create `example_ml_kem`.
+
+### M8 — Generic NTT (rank 6)
+- [ ] Single-pass NTT in shared memory for sizes that fit (48 KiB → 2^13 × 32-bit or 2^12 × 64-bit per block, less with twiddles).
+- [ ] Staged two-pass (`SubSize<M>`-like) through global memory for up to 2^24 (64 MiB per 32-bit transform).
+- [ ] Precisions 16/32/64-bit; arbitrary prime + root input; built-in BabyBear/KoalaBear roots; twiddle precomputation.
+- [ ] Prefer 31-bit fields first (64-bit modmul is multi-instruction on Volta).
+- [ ] Design reference: sppark NTT (Apache-2.0, "Volta+") — check per-file license before reuse.
+- [ ] Tests: round-trip, vs CPU NTT oracle, convolution check (NTT-multiply vs schoolbook).
+- [ ] Re-create `example_ntt`, `example_staged_ntt`.
+
+### M9 — ML-DSA, FIPS 204 (rank 7)
+- [ ] **Step 1:** mldsa-native portable C as `__device__`, one thread per op; pass ACVP vectors.
+- [ ] **Step 2 — block-cooperative:**
+  - [ ] NTT n = 256, q = 8 380 417, primitive 512th root of unity ζ = 1753, 32-bit Montgomery.
+  - [ ] ExpandA (SHAKE128), ExpandS / ExpandMask (SHAKE256), SampleInBall, Power2Round, Decompose, HighBits/LowBits, MakeHint/UseHint, packing.
+  - [ ] KeyGen, Sign (rejection loop), Verify; parameter sets 44/65/87.
+  - [ ] Matrix A: level 87 is 8×7 polys × 256 × 4 B = 56 KiB > 48 KiB shared → stream rows or keep in workspace (global).
+  - [ ] Rejection loop: each block loops independently; measure batch tail latency (slowest signer sets batch time).
+  - [ ] Pure ML-DSA with context string (0–255 B) + internal API (needed for ACVP). Hedged signing by default, deterministic mode for tests. HashML-DSA: out of scope for PoC (not in cuPQC 0.6.0 either).
+- [ ] Vectors: ACVP keyGen, sigGen, sigVer for 44/65/87; negative tests (bad signature, wrong context).
+- [ ] Re-create `example_ml_dsa`.
+
+### M10 — BigInt (rank 8, hardest)
+- [ ] PoC scope: only widths used by the examples first — 64, 256, 320, 384, 1024 bits.
+- [ ] Thread-level (TPI = 1): add/sub, mul (schoolbook), Montgomery & Barrett modmul, modexp, modinv, div/rem.
+- [ ] Warp-cooperative TPI = 4 (needed by `example_bigint_add`), then generalize TPI 2…32 if time permits.
+- [ ] Oracle: GMP on host; randomized differential tests per width.
+- [ ] Re-create `example_bigint_add`, `example_bigint_addmulmod`, `example_bigint_pihex`.
+
+### M11 — PoC wrap-up
+- [ ] Host batch C API for ML-KEM and ML-DSA (like `cupqcKemKeypair(plan, pk, sk, batch)`), own names.
+- [ ] One results table: every primitive × parameter set × batch size, GPU vs CPU baseline (M2), ops/s and ops/J.
+- [ ] Short report: what was accelerated, by how much, at what batch size the GPU overtakes the CPU, and what limits it on 6 SMs.
+- [ ] README for the PoC: build, run, results, "not hardened / not FIPS-validated / not derived from NVIDIA cuPQC".
 
 ---
 
-## 1. Platform & toolchain (Xavier NX)
+## 5. Volta (sm_72) rules — apply in every milestone
 
-- [ ] Flash/confirm JetPack 5.1.x (L4T r35.x); record exact versions (`cat /etc/nv_tegra_release`, `nvcc --version`, `dpkg -l | grep nvidia-l4t-core`).
-- [ ] Decide CUDA version: stay on bundled **11.4** (default, recommended) or install the CUDA Upgrade Package up to **12.2** (max per App Note Table 6). Do not attempt ≥ 12.3.
-- [ ] Confirm nvcc supports C++17 with the host GCC (Ubuntu 20.04 → GCC 9).
-- [ ] Run `deviceQuery`; record: 6 SMs, 64 cores/SM, 48 KiB static shared memory per block, 65 536 registers per block, 2048 threads/SM. Query `cudaDevAttrMaxSharedMemoryPerBlockOptin` for the opt-in dynamic shared-memory limit (do not assume it).
-- [ ] Decide build location: native on the NX (slow but simple) vs. cross-compile on x86 with the aarch64-Jetson CUDA cross toolkit of the same version.
-- [ ] Fix benchmarking conditions: chosen `nvpmodel` mode, `sudo jetson_clocks`, fan policy, ambient; monitor with `tegrastats` for thermal throttling.
-- [ ] Storage: SD/NVMe space for toolkit, tests and ACVP JSON (~hundreds of MB).
+- [ ] **Forbidden (sm_80+):** `cp.async` / hardware `memcpy_async`, `__reduce_*_sync`, async barriers / TMA, BF16 / TF32. CI greps for them.
+- [ ] **Independent thread scheduling:** only `*_sync` warp intrinsics with explicit masks; `__syncwarp()` wherever warp-synchronous code is assumed.
+- [ ] **Shared memory:** design to 48 KiB static per block; larger needs `cudaFuncSetAttribute(..., cudaFuncAttributeMaxDynamicSharedMemorySize, ...)` up to the queried opt-in limit.
+- [ ] **Integer math:** 32-bit IMAD is native; 64-bit multiply is several instructions. Prefer 16/32-bit Montgomery/Barrett (q = 3329, q = 8 380 417, 31-bit fields).
+- [ ] **Occupancy:** only 6 SMs. Size batches with `cudaOccupancyMaxActiveBlocksPerMultiprocessor`; small batches will lose to the CPU — report the crossover point.
+- [ ] **Registers:** watch spills in `-Xptxas -v` output.
+- [ ] **Unified DRAM (Tegra):** compare explicit `cudaMemcpy` vs `cudaHostAlloc(..., cudaHostAllocMapped)` / managed memory per buffer; Xavier (CC ≥ 7.2) is I/O coherent per the CUDA for Tegra App Note — measure which is faster.
+- [ ] **Streams:** batch submission on streams; no `cudaDeviceSynchronize` inside library calls.
+- [ ] **Power/thermal:** all numbers at a recorded `nvpmodel` mode with `jetson_clocks`; discard runs with throttling in `tegrastats`.
 
-## 2. Repository skeleton & build
+## 6. Security — PoC hygiene (cheap, do anyway) vs deferred hardening
 
-- [ ] Create a new library tree (e.g. `xpqc/`) separate from the NVIDIA examples, with its own LICENSE and THIRD_PARTY_NOTICES for every imported file.
-- [ ] CMake ≥ 3.20; `CMAKE_CUDA_ARCHITECTURES=72` (real SASS, `72-real`) plus `compute_72` PTX if you want forward JIT to future boards.
-- [ ] Do not use `-arch=native` (the existing Makefiles do); it breaks cross-compilation and CI.
-- [ ] Flags: `-O3 -std=c++17 --use_fast_math` **off** for crypto code paths; enable `-lineinfo` for profiling; `-Xptxas -v` in CI to log register/shared usage per kernel.
-- [ ] Separate host-only oracle library (plain C/C++) so tests can run on x86 CI without a GPU.
-- [ ] CI (no GPU available): compile all kernels for sm_72 with CUDA 11.4 **and** 12.2; run host oracle tests; static checks. Hardware tests run on the NX (self-hosted runner or manual script).
-- [ ] Reproducible build script that prints toolchain versions into every test/benchmark log.
+**Keep in the PoC (near-zero cost, affects correctness or obvious misuse):**
+- [ ] Randomness only from host `getrandom(2)`; never cuRAND / GPU PRNGs for keys, seeds, or signing randomness.
+- [ ] ML-KEM implicit rejection implemented as specified (it is part of correctness and the ACVP vectors test it).
+- [ ] Compress/decode via multiply-shift, not division (avoids the KyberSlash timing bug and is faster).
+- [ ] Bounds checks on all API inputs (lengths, batch × size overflow, context ≤ 255 B).
+- [ ] Mark the code "proof of concept — not hardened" in README and headers.
 
-## 3. Correctness infrastructure (build before kernels)
+**Deferred to post-PoC (required before any real use):**
+- [ ] Threat model (co-located processes; physical access).
+- [ ] Constant-time review of all secret paths: no secret-dependent branches (warp divergence), shared-memory indices (bank-conflict timing attacks are demonstrated on Volta-class GPUs), global addresses (coalescing timing), or table lookups; SASS inspection of own binaries; dudect-style timing tests on the NX.
+- [ ] Zeroize secret-holding shared memory and workspace before kernel exit / free (LeftoverLocals mitigation guidance).
+- [ ] Policy for keys in unified CPU/GPU DRAM.
+- [ ] Defined behaviour on mid-batch CUDA errors (no partial secrets returned).
+- [ ] Independent review; FIPS 140-3 only if a later product needs it (would require a validated module).
 
-- [ ] Host reference oracles: mlkem-native, mldsa-native (portable C backend), a FIPS 180-4 SHA-2 and FIPS 202 Keccak reference, a Poseidon2 reference for the exact constants chosen (§6.E).
-- [ ] Test vectors:
-  - [ ] NIST ACVP-Server `gen-val/json-files` for ML-KEM (keyGen, encapDecap) and ML-DSA (keyGen, sigGen, sigVer) — **final FIPS 203/204 revisions only** (NIST warns draft-era vectors exist). Confirm folder names when downloading.
-  - [ ] NIST CAVP / NIST example vectors for SHA-2, SHA-3, SHAKE (byte- and bit-oriented messages, Monte Carlo).
-  - [ ] Wycheproof ML-KEM / ML-DSA vectors if available for the target sets (edge cases, malformed inputs).
-  - [ ] Poseidon2 vectors from the ecosystem you must interoperate with (e.g. Plonky3 test vectors for BabyBear/KoalaBear width 16/24).
-- [ ] Differential testing harness: random inputs → GPU result vs. host oracle, millions of cases per primitive, all batch sizes including 1, non-multiples of block size, and max batch.
-- [ ] Negative tests: corrupted ciphertexts (ML-KEM implicit rejection must return the J(z‖c) value, not an error), invalid signatures, wrong context string, over-long context (> 255 bytes), malformed public keys (FIPS 203 encapsulation-key modulus check), secret-key hash check on decapsulation input.
-- [ ] Determinism mode: inject fixed entropy so GPU and CPU outputs match bit-for-bit for keygen/encaps/sign.
-- [ ] `compute-sanitizer` (memcheck, racecheck, synccheck, initcheck) clean on every kernel on the NX.
+## 7. Licensing rules
 
-## 4. Volta (sm_72) engineering rules — apply to every kernel
-
-- [ ] **No sm_80+ features:** no `cp.async` / `cuda::memcpy_async` hardware path, no `__reduce_*_sync`, no async-barrier/TMA, no BF16/TF32. Grep for them in CI.
-- [ ] **Independent thread scheduling (Volta+):** use only `*_sync` warp intrinsics with explicit masks; add `__syncwarp()` where warp-synchronous code assumed lockstep; never rely on implicit warp convergence.
-- [ ] Shared memory: design to the 48 KiB static limit per block; anything larger needs `cudaFuncSetAttribute(…MaxDynamicSharedMemorySize…)` against the queried opt-in limit. ML-DSA-87 matrix A (8×7 polys × 256 × 4 B = 56 KiB) does **not** fit in 48 KiB — stream rows of A or keep it in global/L2.
-- [ ] Integer arithmetic: 32-bit IMAD is native; 64-bit multiply is multi-instruction. Prefer 32-bit Montgomery/Barrett: ML-KEM q = 3329 (16-bit lanes), ML-DSA q = 8 380 417 (32-bit with `__umulhi`), BabyBear/KoalaBear 31-bit Montgomery.
-- [ ] Occupancy: only 6 SMs. A batch of < ~12–24 blocks leaves the GPU mostly idle; size launches with `cudaOccupancyMaxActiveBlocksPerMultiprocessor` and document the minimum batch where GPU beats CPU.
-- [ ] Registers: watch spills (`-Xptxas -v`); 65 536 regs/SM shared by all resident blocks.
-- [ ] Memory model on Tegra: CPU and GPU share DRAM. Evaluate `cudaHostAlloc(…Mapped)` / managed memory vs. explicit `cudaMemcpy`; Xavier (CC ≥ 7.2) is I/O coherent per the CUDA for Tegra App Note — measure, don't assume, which is faster for each buffer.
-- [ ] Use streams + events for batching; avoid `cudaDeviceSynchronize` in library code.
-- [ ] Check every CUDA API return code; define an error enum for the public API.
-
-## 5. Security checklist (GPU-specific)
-
-- [ ] **Entropy:** generate on the host from the OS CSPRNG (`getrandom(2)`), copy to device. Never use cuRAND or any GPU PRNG for keys, nonces, or ML-DSA hedging randomness.
-- [ ] **Constant-time on GPU** for all secret-dependent code:
-  - [ ] No secret-dependent branches (warp divergence leaks timing).
-  - [ ] No secret-dependent shared-memory indices (bank-conflict timing is a demonstrated attack on Volta-class GPUs).
-  - [ ] No secret-dependent global-memory addresses (coalescing-unit timing attack).
-  - [ ] No table lookups indexed by secrets.
-  - [ ] **KyberSlash-class bug:** no variable-time division by q in ML-KEM `Compress`/message decoding — use multiply-and-shift.
-  - [ ] ML-KEM decaps: re-encryption comparison and implicit-rejection select must be branch-free (cmov).
-  - [ ] ML-DSA: the rejection-loop iteration count is allowed to leak per FIPS 204, but values inside rejected iterations must not.
-  - [ ] Verify by inspection of SASS (`cuobjdump -sass` on **your own** binaries) for data-dependent branches in secret paths, plus timing tests (dudect-style) on the NX.
-- [ ] **Zeroization:** clear shared memory and workspace that held secrets before kernel exit (Trail of Bits' LeftoverLocals mitigation; NVIDIA was reported not affected in 2024, but earlier research showed cross-process leaks on NVIDIA GPUs). Free = not cleared: memset device buffers holding keys before `cudaFree`.
-- [ ] Use `volatile`/compiler-barrier-safe zeroization so nvcc doesn't elide it; verify in SASS.
-- [ ] Unified DRAM: treat any GPU-visible buffer as CPU-readable by the same user; restrict process privileges accordingly.
-- [ ] Input validation at the API boundary (lengths, parameter-set IDs, batch overflow `batch * size`).
-- [ ] Fault behaviour: define what happens on a CUDA error mid-batch (no partial secret outputs returned as valid).
-- [ ] Independent review of the constant-time properties before production use.
-
-## 6. Component tracks
-
-Each track has the same exit criteria: passes all vectors in §3, differential-tested against the host oracle, sanitizer-clean, constant-time checks (§5) for secret paths, benchmarked against the CPU baseline (§0.6).
-
-### 6.A Keccak-f[1600] / SHA-3 / SHAKE (foundation for ML-KEM & ML-DSA)
-- [ ] `__device__` Keccak-f[1600] permutation: one-thread-per-state baseline; optionally a 25-lane warp-cooperative version.
-- [ ] 64-bit lanes as two 32-bit halves (bit-interleaving) vs. native 64-bit — benchmark both on sm_72.
-- [ ] Incremental absorb/squeeze API (reset/update/finalize/digest — matches what cuPQC exposes).
-- [ ] SHA3-224/256/384/512, SHAKE128/256 arbitrary-length output; domain-separation padding bytes.
-- [ ] Batched multi-message kernel for standalone hashing.
-- [ ] Vectors: NIST SHA-3 / SHAKE (including 0-length and rate-boundary lengths).
-
-### 6.B SHA-2
-- [ ] SHA-256/224 (32-bit words) and SHA-512/384/512-224/512-256 (64-bit words).
-- [ ] Incremental API, padding/length encoding (including > 2^32-byte messages if required).
-- [ ] Batched kernel; CAVP vectors including Monte Carlo.
-
-### 6.C ML-KEM (FIPS 203)
-- [ ] Parameter sets in scope: ☐ 512 ☐ 768 ☐ 1024.
-- [ ] NTT / inverse NTT for n = 256, q = 3329 (primitive 256th root of unity ζ = 17), Montgomery/Barrett; matches FIPS 203 Algorithm 9/10 bit-for-bit.
-- [ ] SampleNTT (SHAKE128 rejection sampling for matrix Â), SamplePolyCBD_η (η = 2/3).
-- [ ] ByteEncode/ByteDecode, Compress/Decompress (constant-time, §5).
-- [ ] K-PKE KeyGen/Encrypt/Decrypt; ML-KEM KeyGen (d, z), Encaps (m), Decaps with implicit rejection.
-- [ ] Input checks per FIPS 203 §7.2/§7.3.
-- [ ] Parallel decomposition: decide threads-per-operation (cuPQC example uses 128 threads/block); e.g. 1 warp per polynomial.
-- [ ] Batch API + `__device__` API; deterministic-entropy test hook.
-- [ ] ACVP keyGen + encapDecap vectors pass for every set in scope.
-- [ ] Baseline path to de-risk: first port mlkem-native's portable C as one-thread-per-op `__device__` code (correct and fast to get working), then replace hot paths with cooperative kernels while keeping it as a test oracle on-device.
-
-### 6.D ML-DSA (FIPS 204)
-- [ ] Parameter sets in scope: ☐ 44 ☐ 65 ☐ 87.
-- [ ] NTT n = 256, q = 8 380 417 (primitive 512th root of unity ζ = 1753), 32-bit Montgomery.
-- [ ] ExpandA (SHAKE128), ExpandS, ExpandMask (SHAKE256), SampleInBall, Power2Round, Decompose, HighBits/LowBits, MakeHint/UseHint, bit packing.
-- [ ] KeyGen, Sign (with rejection loop), Verify.
-- [ ] Context string (0–255 bytes) for pure ML-DSA; `internal` interface (cuPQC exposes `internal_api`) for ACVP testing.
-- [ ] Decide: hedged (default per FIPS 204) vs deterministic signing; HashML-DSA (pre-hash) in or out of scope — note cuPQC 0.6.0 headers show no pre-hash API, and CAVP tests only the internal function.
-- [ ] Rejection loop on GPU causes divergence across a batch: design so each block loops independently; measure tail latency of the slowest op per batch.
-- [ ] Matrix A size vs 48 KiB shared memory (§4).
-- [ ] ACVP keyGen, sigGen, sigVer vectors pass for every set in scope.
-- [ ] Same de-risk path as ML-KEM using mldsa-native.
-
-### 6.E Poseidon2 (BabyBear, KoalaBear)
-- [ ] **Pin the exact specification first:** fields (BabyBear 2^31 − 2^27 + 1, KoalaBear 2^31 − 2^24 + 1), widths 16/24, capacity 8, S-box degree, number of full/partial rounds, round constants, external 4×4 MDS (cuPQC docs show BabyBear `[5 7 1 3; 4 6 1 1; 1 3 5 7; 1 1 4 6]` and KoalaBear circulant `[2 3 1 1]`), internal diagonal matrix.
-- [ ] Determine what the `*Default` (BBD/KBD) variants change — **not found in the documentation reviewed**. If compatibility with cuPQC outputs matters, obtain a reference vector from a machine that can run cuPQC (any Ampere+ GPU) — running the library as licensed is fine; reverse-engineering is not.
-- [ ] Get constants from a permissively licensed source (Plonky3 / HorizenLabs poseidon2, Apache-2.0/MIT) — not by copying NVIDIA's doc tables, unless the license permits.
-- [ ] 31-bit Montgomery field arithmetic; sponge with absorb/squeeze over `uint32_t`.
-- [ ] Vectors from the target ecosystem (§3).
-
-### 6.F Merkle trees
-- [ ] Leaf hashing (`create_leaf`), tree generation for N = 2 … 2^20, multi-block subtrees to reach 2^22.
-- [ ] Generic over hash (SHA-2/SHA-3/Poseidon2) and element type (`uint8_t`, `uint32_t`).
-- [ ] Proof generation and verification; define node ordering/serialization explicitly (interop!).
-- [ ] Memory plan: 2^22 leaves × 32 B ≈ 128 MiB leaves + ~same for internal nodes — fits in 8 GB shared DRAM but budget it against everything else running on the NX.
-- [ ] Port `applications/merkle_proof_poseidon2_bb` as the acceptance test.
-
-### 6.G Generic NTT (only if needed beyond PK)
-- [ ] Arbitrary prime support (16/32/64-bit precision), lengths 2^2 … 2^24, forward/inverse, twiddle generation.
-- [ ] Single-pass (fits in shared memory) and staged two-pass (`SubSize<M>`-like) for large N; 2^24 × 4 B = 64 MiB per transform.
-- [ ] 64-bit modular multiply cost on Volta — consider 31-bit fields first.
-- [ ] Reference: sppark (Apache-2.0, "Volta+") NTT as design reference; verify its license per file.
-- [ ] Round-trip and against a CPU NTT oracle.
-
-### 6.H BigInt (only if needed)
-- [ ] Narrow the scope: which widths and which operations are actually used? cuPQC ships 492 compiled width/TPI combinations; you almost certainly need a handful.
-- [ ] Thread-level (TPI = 1) first; warp-cooperative (TPI 2–32) only if a measured need exists.
-- [ ] Add/sub/mul, Montgomery & Barrett modmul, modexp, modinv, division.
-- [ ] Constant-time variants if used with secrets (e.g. RSA — the SDK ships an RSA example).
-- [ ] Oracle: GMP on host.
-
-## 7. Performance & benchmarking
-
-- [ ] Benchmark harness: ops/s and p50/p99 latency per op vs batch size (1, 6, 12, 48, 256, 1024, 4096 …), end-to-end including H2D/D2H and launch, plus kernel-only.
-- [ ] Compare against the CPU baseline from §0.6 at identical power mode; also measure W and ops/J via `tegrastats`.
-- [ ] Profile with Nsight Compute / Nsight Systems for Jetson (versions supported by JetPack 5.1.x).
-- [ ] Concurrent CPU + GPU split: measure whether running CPU and GPU batches together beats either alone (shared memory bandwidth may limit this).
-- [ ] Record thermal throttling events during sustained runs.
-
-## 8. API, integration & packaging
-
-- [ ] Public API documented (sizes, workspace, entropy, error codes, thread-safety, stream semantics).
-- [ ] Host batch API (like `cupqcKemKeypair(plan, pk, sk, batch)`) and device API for fused kernels.
-- [ ] Port each existing example in `examples/` and `applications/` to the new API as acceptance tests (13 programs; drop those for out-of-scope tracks).
-- [ ] Packaging: static lib + headers, CMake config package, version macro.
-- [ ] Integration target (e.g. OpenSSL provider / liboqs-style interface / your app) defined and tested.
-
-## 9. Compliance, licensing & documentation
-
-- [ ] THIRD_PARTY_NOTICES lists every imported source with license.
-- [ ] Clear statement in README: not FIPS-validated; not derived from NVIDIA cuPQC.
-- [ ] Security notes: threat model, constant-time scope, known limitations.
-- [ ] Do not redistribute any NVIDIA SDK file.
-
-## 10. Definition of done (per in-scope track)
-
-- [ ] All ACVP/CAVP/ecosystem vectors pass on the Xavier NX.
-- [ ] ≥ 10^6 differential random tests pass vs host oracle.
-- [ ] compute-sanitizer clean.
-- [ ] Constant-time review + timing test completed for secret paths.
-- [ ] Benchmark beats the go/no-go threshold from §0.6 — or the track is shipped CPU-only.
-- [ ] Documented, packaged, example ported.
+- [ ] Use only permissive sources (Apache-2.0 / MIT / ISC / CC0 / BSD); record each in THIRD_PARTY_NOTICES.
+- [ ] **cuDilithium is GPL-3.0** — read for ideas only; copying makes the project GPL-3.0.
+- [ ] **atpqc-cuda (MIT)** is round-3 Kyber, not FIPS 203 — design reference only.
+- [ ] Never copy NVIDIA SDK headers, docs tables, or anything derived from cuPQC binaries.
 
 ---
 
