@@ -68,7 +68,7 @@ The Makefile uses `-arch=native`, matching the other example directories. All th
 using BI256 = decltype(BitWidth<256>() + Thread() BIGINT_EXAMPLE_SM());
 ```
 
-`SM<>` is optional in a bigint descriptor and defaults to `SM<800>`, which is what the host compilation pass and any unlisted architecture use. Only `BitWidth` is required to form a complete descriptor. The macro stops at 9.0 because that is the highest `SM<>` specialization the SDK provides, so a newer architecture falls through to the default rather than naming an `SM<>` that does not exist. cuPQC 0.6 itself targets compute capabilities 8.0, 8.6, 8.7, 8.9, and 9.0.
+`SM<>` is optional in a bigint descriptor and defaults to `SM<800>`, which is what the host compilation pass and any unlisted architecture use. Only `BitWidth` is required to form a complete descriptor. The macro stops at 9.0 because that is the highest `SM<>` specialization the SDK provides, so a newer architecture falls through to the default rather than naming an `SM<>` that does not exist. cuPQC 0.6.1 targets compute capabilities 8.0, 8.6, 8.7, 8.9, 9.0, and the Blackwell architectures 10.0, 10.3, 11.0, 12.0, and 12.1.
 
 ## Running
 

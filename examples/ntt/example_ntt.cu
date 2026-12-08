@@ -20,6 +20,7 @@
 #include <iostream>
 
 #include <ntt.hpp>
+#include <cucheck.hpp>   // CUDA_CHECK: report the failing call and exit
 
 using namespace cupqc;
 
@@ -27,7 +28,8 @@ using namespace cupqc;
  * NTT type aliases.
  * Polynomial degree N=1024 over the KoalaBear prime field (p = 2^31 - 2^24 + 1).
  * The operator composition selects algorithm, direction, element precision, and
- * polynomial size at compile time.
+ * polynomial size at compile time.  No BlockDim<> is given: the library picks
+ * the recommended block size, read back as NTT::block_dim for the launches.
  */
 constexpr uint32_t NTT_N = 1024;
 
@@ -35,15 +37,13 @@ using ForwardNTT = decltype(Algorithm<algorithm::NTT>()
                             + Direction<nttDirection::FORWARD>()
                             + Precision<uint32_t>()
                             + Size<NTT_N>()
-                            + Block()
-                            + BlockDim<128>());
+                            + Block());
 
 using InverseNTT = decltype(Algorithm<algorithm::NTT>()
                             + Direction<nttDirection::INVERSE>()
                             + Precision<uint32_t>()
                             + Size<NTT_N>()
-                            + Block()
-                            + BlockDim<128>());
+                            + Block());
 
 // Host-side modular exponentiation: base^exp mod m.
 // Used to compute g^{p-2} mod p = g^{-1} mod p (Fermat's little theorem).
@@ -59,74 +59,84 @@ static uint32_t host_modpow(uint64_t base, uint64_t exp, uint64_t mod) {
 }
 
 /*
- * Kernel: generate twiddle factors for one NTT direction.
- * Runs single-threaded (<<<1,1>>>) — called once per prime/generator pair.
+ * Kernel: generate the twiddle table of one NTT direction, in the Montgomery
+ * domain (ready for execute).  Called once per prime/generator pair.
  * Forward twiddles use g; inverse twiddles use g^{-1}.
  */
 template<class NTT>
 __global__ void make_twiddles_kernel(uint32_t* twiddles, const uint32_t p, const uint32_t g) {
     NTT().make_twiddles(twiddles, p, g);
 }
+
+// make_twiddles is grid wide: the threads of any 1D launch share the NTT::TwiddleSize entries. A thread pays about
+// 3 log2(TwiddleSize) Montgomery multiplies to reach its first entry, then one per entry, so each gets a few of them.
+constexpr unsigned twiddle_threads     = 256;
+constexpr unsigned twiddles_per_thread = 16;
 template<class NTT>
-__global__ void transform_twiddles_to_mont_kernel(uint32_t* twiddles, const uint32_t p) {
-    NTT().transform_twiddles_to_mont(twiddles, p);
+constexpr unsigned twiddle_blocks() {
+    return (NTT::TwiddleSize + twiddle_threads * twiddles_per_thread - 1) / (twiddle_threads * twiddles_per_thread);
 }
 
 /*
- * Kernel: run a forward NTT on one polynomial per CUDA block.
- * blockIdx.x selects the polynomial in the batch.
+ * Kernel: run a forward NTT on ForwardNTT::ntts_per_block() consecutive polynomials per CUDA block.
+ * blockIdx.x selects the group of polynomials in the batch.
+ * The call is fused: it reads the polynomials from global memory, transforms them in registers and
+ * writes them back.  The input must be in normal form, every value reduced to [0, p); the output is
+ * too (only the twiddle table is in Montgomery form).  The dynamic shared memory
+ * (ForwardNTT::shared_memory_size() bytes) is only a work space for the transform.
+ * NTT::block_dim is a compile-time constant, so the kernel can declare it with __launch_bounds__.
  */
-__global__ void forward_ntt_kernel(uint32_t* polys, const uint32_t* twiddles, const nttConst<uint32_t> ntt_const) {
-    uint32_t* poly = polys + blockIdx.x * ForwardNTT::Size;
-    extern __shared__ uint32_t sdata[];
-    ForwardNTT().load_to_mont(sdata, poly, ntt_const);
-    __syncthreads();
-    ForwardNTT().execute(sdata, twiddles, ntt_const.p);
-    __syncthreads();
-    ForwardNTT().store_from_mont(sdata, poly, ntt_const);
+__global__ void __launch_bounds__(ForwardNTT::block_dim.x) forward_ntt_kernel(uint32_t* polys, const uint32_t* twiddles, const uint32_t p) {
+    uint32_t* poly = polys + blockIdx.x * ForwardNTT::ntts_per_block() * ForwardNTT::Size;
+    extern __shared__ uint32_t smem[];
+    ForwardNTT().execute(poly, twiddles, p, smem);
 }
 
 /*
- * Kernel: run an inverse NTT on one polynomial per CUDA block.
- * N_inv = N^{-1} mod p is the scaling factor that normalises the INTT output.
+ * Kernel: run an inverse NTT on InverseNTT::ntts_per_block() consecutive polynomials per CUDA block.
+ * The inverse NTT normalises its output by N^{-1} mod p, which it computes from p, so no N_inv
+ * argument is needed.
  */
-__global__ void inverse_ntt_kernel(uint32_t* polys, const uint32_t* inv_twiddles,
-                                    const nttConst<uint32_t> ntt_const, const uint32_t N_inv) {
-    uint32_t* poly = polys + blockIdx.x * InverseNTT::Size;
-    extern __shared__ uint32_t sdata[];
-    InverseNTT().load_to_mont(sdata, poly, ntt_const);
-    __syncthreads();
-    InverseNTT().execute(sdata, inv_twiddles, ntt_const.p, N_inv);
-    __syncthreads();
-    InverseNTT().store_from_mont(sdata, poly, ntt_const);
+__global__ void __launch_bounds__(InverseNTT::block_dim.x) inverse_ntt_kernel(uint32_t* polys, const uint32_t* inv_twiddles, const uint32_t p) {
+    uint32_t* poly = polys + blockIdx.x * InverseNTT::ntts_per_block() * InverseNTT::Size;
+    extern __shared__ uint32_t smem[];
+    InverseNTT().execute(poly, inv_twiddles, p, smem);
 }
 
 /*
  * Runs a batched NTT round-trip and verifies INTT(NTT(f)) == f.
  *
  * Twiddle tables are generated once on the device and reused across the
- * entire batch.  Each CUDA block processes one polynomial independently.
+ * entire batch.  Each CUDA block processes NTT::ntts_per_block() consecutive
+ * polynomials independently: 1 by default (as here).  See
+ * example_ntt_batches_per_block.cu for packing several polynomials per block.
  *
  * Parameters:
  *   batch   - number of polynomials to transform
  *   p       - prime modulus
  *   g       - primitive N-th root of unity mod p  (forward generator)
  *   g_inv   - g^{-1} mod p                        (inverse generator)
- *   N_inv   - N^{-1} mod p                        (INTT normalisation factor)
  */
 bool ntt_round_trip(const unsigned int batch,
                      const uint32_t p,
                      const uint32_t g,
-                     const uint32_t g_inv,
-                     const uint32_t N_inv)
+                     const uint32_t g_inv)
 {
-    constexpr uint32_t N    = ForwardNTT::Size;
-    constexpr size_t   smem = ntt_shared_workspace_size<N, uint32_t>();
+    constexpr uint32_t N = ForwardNTT::Size;
+
+    /*
+     * A block transforms NTT::ntts_per_block() consecutive polynomials, so the device buffer must
+     * hold a multiple of ntts_per_block() polynomials.  Round the batch up to the next multiple;
+     * the extra (padding) polynomials are zero and are not checked.
+     */
+    constexpr uint32_t per_block = ForwardNTT::ntts_per_block();
+    const unsigned int blocks       = (batch + per_block - 1) / per_block;
+    const unsigned int padded_batch = blocks * per_block;
 
     /*
      * Initialise batch polynomials with values 0, 1, 2, ... (mod p).
      */
-    std::vector<uint32_t> h_data(N * batch);
+    std::vector<uint32_t> h_data(N * padded_batch, 0);
     for (unsigned int b = 0; b < batch; b++) {
         for (uint32_t i = 0; i < N; i++) {
             h_data[b * N + i] = (b * N + i) % p;
@@ -137,50 +147,53 @@ bool ntt_round_trip(const unsigned int batch,
     /*
      * Allocate device memory for polynomials and twiddle tables.
      */
-    uint32_t* d_data        = nullptr;
+    uint32_t* d_data         = nullptr;
     uint32_t* d_twiddles     = nullptr;
     uint32_t* d_inv_twiddles = nullptr;
 
-    cudaMalloc(reinterpret_cast<void**>(&d_data),        N * batch * sizeof(uint32_t));
-    cudaMalloc(reinterpret_cast<void**>(&d_twiddles),     N * sizeof(uint32_t));
-    cudaMalloc(reinterpret_cast<void**>(&d_inv_twiddles), N * sizeof(uint32_t));
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&d_data),         N * padded_batch * sizeof(uint32_t)));
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&d_twiddles),     ForwardNTT::TwiddleSize * sizeof(uint32_t)));
+    CUDA_CHECK(cudaMalloc(reinterpret_cast<void**>(&d_inv_twiddles), InverseNTT::TwiddleSize * sizeof(uint32_t)));
 
-    cudaMemcpy(d_data, h_data.data(), N * batch * sizeof(uint32_t), cudaMemcpyHostToDevice);
+    CUDA_CHECK(cudaMemcpy(d_data, h_data.data(), N * padded_batch * sizeof(uint32_t), cudaMemcpyHostToDevice));
 
     /*
      * Generate twiddle tables once — shared across all polynomials in the batch.
      */
-    make_twiddles_kernel<ForwardNTT><<<1, 1>>>(d_twiddles,     p, g);
-    make_twiddles_kernel<InverseNTT><<<1, 1>>>(d_inv_twiddles, p, g_inv);
-    transform_twiddles_to_mont_kernel<ForwardNTT><<<1, ForwardNTT::BlockDim>>>(d_twiddles, p);
-    transform_twiddles_to_mont_kernel<InverseNTT><<<1, InverseNTT::BlockDim>>>(d_inv_twiddles, p);
+    make_twiddles_kernel<ForwardNTT><<<twiddle_blocks<ForwardNTT>(), twiddle_threads>>>(d_twiddles,     p, g);
+    CUDA_CHECK(cudaGetLastError());
+    make_twiddles_kernel<InverseNTT><<<twiddle_blocks<InverseNTT>(), twiddle_threads>>>(d_inv_twiddles, p, g_inv);
+    CUDA_CHECK(cudaGetLastError());
 
-    const nttConst<uint32_t> ntt_const(p);
     /*
      * Forward NTT: transform each polynomial into its NTT representation.
-     * One CUDA block per polynomial; shared memory holds the working buffer.
+     * One CUDA block per ntts_per_block() polynomials; the output is in bit-reversed order.
+     * Dynamic shared memory above 48 KB would also need cudaFuncSetAttribute.
      */
-    forward_ntt_kernel<<<batch, ForwardNTT::BlockDim, smem>>>(d_data, d_twiddles, ntt_const);
+    forward_ntt_kernel<<<blocks, ForwardNTT::block_dim, ForwardNTT::shared_memory_size()>>>(d_data, d_twiddles, p);
+    CUDA_CHECK(cudaGetLastError());
 
     /*
-     * Inverse NTT: recover the original polynomials.
+     * Inverse NTT: recover the original polynomials (takes the bit-reversed forward output and
+     * returns natural order).
      */
-    inverse_ntt_kernel<<<batch, InverseNTT::BlockDim, smem>>>(d_data, d_inv_twiddles, ntt_const, N_inv);
+    inverse_ntt_kernel<<<blocks, InverseNTT::block_dim, InverseNTT::shared_memory_size()>>>(d_data, d_inv_twiddles, p);
+    CUDA_CHECK(cudaGetLastError());
 
     /*
      * Transfer results back to host.
      */
-    cudaMemcpy(h_data.data(), d_data, N * batch * sizeof(uint32_t), cudaMemcpyDeviceToHost);
+    CUDA_CHECK(cudaMemcpy(h_data.data(), d_data, N * padded_batch * sizeof(uint32_t), cudaMemcpyDeviceToHost));
 
-    cudaFree(d_data);
-    cudaFree(d_twiddles);
-    cudaFree(d_inv_twiddles);
+    CUDA_CHECK(cudaFree(d_data));
+    CUDA_CHECK(cudaFree(d_twiddles));
+    CUDA_CHECK(cudaFree(d_inv_twiddles));
 
     /*
      * Verify: INTT(NTT(f)) == f for every coefficient of every polynomial.
      */
     unsigned int errors = 0;
-    for (size_t i = 0; i < reference.size(); i++) {
+    for (size_t i = 0; i < static_cast<size_t>(N) * batch; i++) {
         if (h_data[i] != reference[i]) {
             errors++;
         }
@@ -204,7 +217,8 @@ bool ntt_round_trip(const unsigned int batch,
  *   3. Verify       — confirm the output equals the original input.
  *
  * In a real application the NTT and INTT steps would bracket a pointwise
- * multiplication (i.e. polynomial multiplication via NTT).
+ * multiplication (i.e. polynomial multiplication via NTT); see
+ * example_ntt_batches_per_block.cu.
  */
 int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
     std::cout << "================================================================\n";
@@ -216,7 +230,8 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
     std::cout << "standard way to turn polynomial multiplication into cheap pointwise\n";
     std::cout << "multiplication for lattice cryptography, FHE, and ZK proof systems.\n\n";
     std::cout << "Configuration: N=" << NTT_N << ", KoalaBear field, block execution\n";
-    std::cout << "Layout:        one polynomial per CUDA block, shared-memory workspace\n\n";
+    std::cout << "Layout:        " << ForwardNTT::ntts_per_block() << " polynomial(s) per CUDA block, "
+              << ForwardNTT::block_dim.x << " threads (library-chosen)\n\n";
 
     /*
      * KoalaBear prime: p = 2^31 - 2^24 + 1 = 2130706433.
@@ -227,11 +242,10 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[]) {
 
     // g^{-1} mod p = g^{p-2} mod p  (Fermat's little theorem)
     const uint32_t g_inv = host_modpow(g, p - 2, p);
-    // N^{-1} mod p, applied by the inverse NTT to normalise the output
-    const uint32_t N_inv = n_inv<NTT_N>(p);
+    // N^{-1} mod p is computed by the inverse NTT from p; it is not passed in.
 
     const unsigned int batch = 8;
-    const bool ok = ntt_round_trip(batch, p, g, g_inv, N_inv);
+    const bool ok = ntt_round_trip(batch, p, g, g_inv);
 
     std::cout << "\n" << (ok ? "Example completed successfully.\n"
                              : "Example failed.\n");

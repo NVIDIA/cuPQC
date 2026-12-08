@@ -1,7 +1,7 @@
 # cuPQC SDK Applications
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![CUDA](https://img.shields.io/badge/CUDA-12.8+-green.svg)](https://developer.nvidia.com/cuda-toolkit)
+[![CUDA](https://img.shields.io/badge/CUDA-13.3+-green.svg)](https://developer.nvidia.com/cuda-toolkit)
 [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20x86__64%20%7C%20ARM64-lightgrey)](https://developer.nvidia.com/cupqc)
 
 This repository contains examples demonstrating the capabilities of NVIDIA cuPQC SDK.
@@ -27,7 +27,7 @@ NVIDIA cuPQC is a GPU-accelerated cryptography SDK containing specialized librar
 **Examples:** Browse [examples/](examples/) directory for examples demonstrating individual SDK primitives:
 - **Hash Functions** (SHA-2, SHA-3, Poseidon2, Merkle Trees)
 - **Multi-Precision Integers** (wide addition, modular multiplication, pihex)
-- **Number Theoretic Transforms** (standard and staged round-trips)
+- **Number Theoretic Transforms** (standard and staged round-trips, polynomial multiplication, negacyclic RNS for FHE)
 - **Public-Key Cryptography** (ML-KEM, ML-DSA)
 
 
@@ -36,11 +36,11 @@ NVIDIA cuPQC is a GPU-accelerated cryptography SDK containing specialized librar
 
 | Requirement | Specification |
 |:------------|:--------------|
-| **GPU** | Compute Capability 8.0+ (SM 80, 86, 87, 89, 90) |
-| **CUDA** | 12.8 or newer |
+| **GPU** | Compute Capability 8.0+ (SM 80, 86, 87, 89, 90, 100, 103, 110, 120, 121) |
+| **CUDA** | 13.3 or newer |
 | **Compiler** | C++17 (GCC 7+, Clang 9+) |
 | **CMake** | 3.20+ (optional) |
-| **SDK** | cuPQC 0.6.0+ |
+| **SDK** | cuPQC 0.6.1+ |
 
 ### Download cuPQC SDK
 [Download the SDK](https://developer.nvidia.com/cupqc-download/)
@@ -49,14 +49,14 @@ NVIDIA cuPQC is a GPU-accelerated cryptography SDK containing specialized librar
 
 **x86_64:**
 ```bash
-wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.0-x86_64.tar.gz
-tar -xzf cupqc-sdk-0.6.0-x86_64.tar.gz
+wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.1-x86_64.tar.gz
+tar -xzf cupqc-sdk-0.6.1-x86_64.tar.gz
 ```
 
 **ARM aarch64:**
 ```bash
-wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.0-aarch64.tar.gz
-tar -xzf cupqc-sdk-0.6.0-aarch64.tar.gz
+wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.1-aarch64.tar.gz
+tar -xzf cupqc-sdk-0.6.1-aarch64.tar.gz
 ```
 
 ### Configure SDK Path
@@ -65,10 +65,10 @@ Set the `CUPQC_SDK_DIR` environment variable to point to the extracted SDK direc
 
 ```bash
 # Option 1: Use extracted directory directly
-export CUPQC_SDK_DIR=/path/to/cupqc-sdk-0.6.0-x86_64
+export CUPQC_SDK_DIR=/path/to/cupqc-sdk-0.6.1-x86_64
 
 # Option 2: Install to standard location
-sudo mv cupqc-sdk-0.6.0-x86_64 /usr/local/cupqc-sdk
+sudo mv cupqc-sdk-0.6.1-x86_64 /usr/local/cupqc-sdk
 export CUPQC_SDK_DIR=/usr/local/cupqc-sdk
 ```
 

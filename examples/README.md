@@ -18,9 +18,12 @@ The bigint examples demonstrate fixed-width, unsigned multi-precision integer ar
 - **pihex** - 256 fractional hex digits of pi via Bellard's formula, combining modular exponentiation, division, shifts, and a warp-level big-integer reduction
 
 ### Number Theoretic Transform (`ntt/`)
-The NTT examples demonstrate GPU-accelerated cyclic transforms, which turn polynomial multiplication into cheap pointwise multiplication:
-- **Standard NTT** - Batched forward and inverse round-trip, one polynomial per CUDA block
-- **Staged NTT** - Large transforms split into two kernel passes with `SubSize<M>`, bounding each pass's shared-memory working set
+The NTT examples demonstrate GPU-accelerated cyclic and negacyclic transforms, which turn polynomial multiplication into cheap pointwise multiplication (requires cuPQC SDK 0.6.1 or newer):
+- **Standard NTT** - Batched forward and inverse round-trip
+- **Staged NTT** - Large transforms split into two kernel passes around a library-chosen sub-transform size
+- **Batches per Block** - Polynomial multiplication with several small NTTs packed into one CUDA block and fused into a single kernel
+- **Multi-Prime (RNS)** - Negacyclic polynomial multiplication with a different prime for each limb
+- **FHE** - FHE-style negacyclic RNS multiplication at N=2^16 with 24 limbs
 
 ### Public-Key Cryptography (`public_key/`)
 The public-key examples demonstrate post-quantum cryptographic algorithms:

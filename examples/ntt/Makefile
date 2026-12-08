@@ -1,5 +1,5 @@
 NVCC=nvcc
-NVCC_FLAGS=-dlto -arch=native -std=c++17 -O3 
+NVCC_FLAGS=-dlto -arch=native -std=c++17 --expt-relaxed-constexpr -O3 
 
 # cuPQC SDK paths - adjust these to match your installation
 # Option 1: Set CUPQC_SDK_DIR environment variable
