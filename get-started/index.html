@@ -43,10 +43,10 @@
     
   
 
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -71,7 +71,7 @@
     
   
   <script>
-    window.__CUPQC_SDK_VERSION__ = "v0.6.0";
+    window.__CUPQC_SDK_VERSION__ = "v0.6.1";
     window.__CUPQC_GITHUB_REPO__ = "NVIDIA/cuPQC";
   </script>
 
@@ -155,7 +155,7 @@
         
         
         
-        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.0" aria-label="Download cuPQC SDK v0.6.0">SDK v0.6.0</a>
+        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.1" aria-label="Download cuPQC SDK v0.6.1">SDK v0.6.1</a>
         
         
         
@@ -207,7 +207,7 @@
   <div class="cupqc-mobile-nav__meta">
     
     
-    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.0</a>
+    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.1</a>
     
     
     <a href="https://github.com/NVIDIA/cuPQC" class="cupqc-github-link" target="_blank" rel="noopener">Sample Applications</a>
@@ -273,13 +273,13 @@
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">x86_64</label><label for="__tabbed_1_2">ARM aarch64</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.0-x86_64.tar.gz
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tar -xzf cupqc-sdk-0.6.0-x86_64.tar.gz
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.1-x86_64.tar.gz
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>tar -xzf cupqc-sdk-0.6.1-x86_64.tar.gz
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.0-aarch64.tar.gz
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>tar -xzf cupqc-sdk-0.6.0-aarch64.tar.gz
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>wget https://developer.download.nvidia.com/compute/cupqc/redist/cupqc/cupqc-sdk-0.6.1-aarch64.tar.gz
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>tar -xzf cupqc-sdk-0.6.1-aarch64.tar.gz
 </span></code></pre></div>
 </div>
 </div>
@@ -290,7 +290,7 @@
 <div class="cupqc-getstarted__label">2 · Configure the SDK path</div>
 <p>Set <code>CUPQC_SDK_DIR</code> to the extracted directory so your builds find the headers and libraries.</p>
 
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CUPQC_SDK_DIR</span><span class="o">=</span>/path/to/cupqc-sdk-0.6.0-x86_64
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CUPQC_SDK_DIR</span><span class="o">=</span>/path/to/cupqc-sdk-0.6.1-x86_64
 </span></code></pre></div>
 
 <p class="cupqc-getstarted__note">If unset, applications look for the SDK at <code>/usr/local/cupqc-sdk</code>. Add the export to your shell profile to make it persistent.</p>
@@ -331,9 +331,9 @@
 
 <div class="cupqc-getstarted__step" markdown="1">
 <div class="cupqc-getstarted__label">5 · Compile with LTO</div>
-<p>The SDK uses link-time optimization. Build with <code>-dlto</code> and your GPU architecture (<code>sm_80</code> through <code>sm_90</code>).</p>
+<p>The SDK uses link-time optimization. Build with <code>-dlto</code> and your GPU architecture (one of those listed under Prerequisites), or <code>-arch=native</code> for the GPU in your machine. The sample Makefiles also pass <code>--expt-relaxed-constexpr</code>.</p>
 
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>nvcc<span class="w"> </span>-std<span class="o">=</span>c++17<span class="w"> </span>-dlto<span class="w"> </span>-arch<span class="o">=</span>sm_90<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>nvcc<span class="w"> </span>-std<span class="o">=</span>c++17<span class="w"> </span>-dlto<span class="w"> </span>-arch<span class="o">=</span>sm_90<span class="w"> </span>--expt-relaxed-constexpr<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">     </span>-I<span class="nv">$CUPQC_SDK_DIR</span>/include<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">     </span>-L<span class="nv">$CUPQC_SDK_DIR</span>/lib<span class="w"> </span>-lcupqc-hash<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">     </span>your_program.cu<span class="w"> </span>-o<span class="w"> </span>your_program
@@ -360,11 +360,11 @@
   <div class="cupqc-getstarted__prereqs">
     <div class="cupqc-getstarted__label">Prerequisites</div>
     <div class="cupqc-getstarted__prereqs-list">
-      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">GPU</span><span class="cupqc-getstarted__prereq-val">Compute Capability 8.0+ (SM 80, 86, 87, 89, 90)</span></div>
-      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">CUDA</span><span class="cupqc-getstarted__prereq-val">12.8 or newer</span></div>
+      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">GPU</span><span class="cupqc-getstarted__prereq-val">Compute Capability 8.0+ (SM 80, 86, 87, 89, 90, 100, 103, 110, 120, 121)</span></div>
+      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">CUDA</span><span class="cupqc-getstarted__prereq-val">13.3 or newer</span></div>
       <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">Compiler</span><span class="cupqc-getstarted__prereq-val">C++17 (GCC 7+, Clang 9+)</span></div>
       <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">CMake</span><span class="cupqc-getstarted__prereq-val">3.20+ (optional)</span></div>
-      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">SDK</span><span class="cupqc-getstarted__prereq-val">cuPQC 0.6.0+</span></div>
+      <div class="cupqc-getstarted__prereq"><span class="cupqc-getstarted__prereq-key">SDK</span><span class="cupqc-getstarted__prereq-val">cuPQC 0.6.1+</span></div>
     </div>
   </div>
 </aside>
@@ -444,10 +444,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../javascripts/extra.js?h=7da01386"></script>
       

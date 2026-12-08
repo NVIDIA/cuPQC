@@ -25,7 +25,7 @@
         <link rel="prev" href="../ntt-forward-inverse-transform/">
       
       
-        <link rel="next" href="../post-quantum-cryptography-code-sample/">
+        <link rel="next" href="../ntt-batches-per-block/">
       
       
         
@@ -43,10 +43,10 @@
     
   
 
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -71,7 +71,7 @@
     
   
   <script>
-    window.__CUPQC_SDK_VERSION__ = "v0.6.0";
+    window.__CUPQC_SDK_VERSION__ = "v0.6.1";
     window.__CUPQC_GITHUB_REPO__ = "NVIDIA/cuPQC";
   </script>
 
@@ -160,7 +160,7 @@
         
         
         
-        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.0" aria-label="Download cuPQC SDK v0.6.0">SDK v0.6.0</a>
+        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.1" aria-label="Download cuPQC SDK v0.6.1">SDK v0.6.1</a>
         
         
         
@@ -212,7 +212,7 @@
   <div class="cupqc-mobile-nav__meta">
     
     
-    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.0</a>
+    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.1</a>
     
     
     <a href="https://github.com/NVIDIA/cuPQC" class="cupqc-github-link" target="_blank" rel="noopener">Sample Applications</a>
@@ -257,12 +257,12 @@
     <div role="group" aria-labelledby="cupqc-facet-label-type">
       
       <a href="../" class="cupqc-facet-btn">
-        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">9</span>
+        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">12</span>
       </a>
       
       
       <a href="../?type=Tutorials" class="cupqc-facet-btn is-active" aria-current="true">
-        <span class="cupqc-facet-btn__text">Tutorials</span><span class="cupqc-facet-btn__count">8</span>
+        <span class="cupqc-facet-btn__text">Tutorials</span><span class="cupqc-facet-btn__count">11</span>
       </a>
       
       
@@ -279,7 +279,7 @@
     <div role="group" aria-labelledby="cupqc-facet-label-primitive">
       
       <a href="../" class="cupqc-facet-btn">
-        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">9</span>
+        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">12</span>
       </a>
       
       
@@ -289,7 +289,7 @@
       
       
       <a href="../?primitive=NTT" class="cupqc-facet-btn is-active" aria-current="true">
-        <span class="cupqc-facet-btn__text">NTT</span><span class="cupqc-facet-btn__count">2</span>
+        <span class="cupqc-facet-btn__text">NTT</span><span class="cupqc-facet-btn__count">5</span>
       </a>
       
       
@@ -324,9 +324,9 @@
 
 
 <h1 id="tutorial-staged-ntt-for-large-transforms">Tutorial: Staged NTT for Large Transforms</h1>
-<p>This tutorial walks you through building a batched staged Number Theoretic Transform round-trip at N=16384 using cuPQC-NTT. You'll learn how <code>SubSize&lt;M&gt;</code> decomposes one large transform into two kernel passes, how to write the stage kernels for both directions, and how to size the shared memory and launch geometry each pass needs.</p>
-<p>The NTT is the modular-arithmetic analogue of the FFT: it turns polynomial multiplication into cheap pointwise multiplication, which is why it sits on the critical path of lattice-based post-quantum schemes, fully homomorphic encryption, and zero-knowledge proof systems. A single-pass transform keeps its entire workspace in one block's shared memory, so it stops scaling once N grows past what a block can hold. The staged API solves exactly that problem: with <code>SubSize&lt;M&gt;</code> and <code>K = N / M</code>, each pass bounds its per-block working set to <code>max(K, M)</code> elements rather than the full N, so the transform no longer has to fit in a single block at all.</p>
-<p>cuPQC-NTT requires <strong>cuPQC SDK 0.6.0 or newer</strong>, the release that introduced it. cuPQC 0.6 targets compute capabilities 8.0, 8.6, 8.7, 8.9, and 9.0. The library implements the <em>cyclic</em> transform, meaning arithmetic in the ring modulo x<sup>N</sup> - 1.</p>
+<p>This tutorial walks you through building a batched staged Number Theoretic Transform round-trip at N=16384 using cuPQC-NTT. You'll learn how the library decomposes one large transform into two kernel passes, how to write the stage kernels for both directions, and how to size the shared memory and launch geometry each pass needs.</p>
+<p>The NTT is the modular-arithmetic analogue of the FFT: it turns polynomial multiplication into cheap pointwise multiplication, which is why it sits on the critical path of lattice-based post-quantum schemes, fully homomorphic encryption, and zero-knowledge proof systems. A single-pass transform keeps its whole working set inside one block, so it stops scaling once N grows past what a block can hold. The staged API solves exactly that problem: the library views the N points as a grid of <code>K</code> rows by <code>M</code> columns, with <code>K = N / M</code>, and transforms the columns in one pass and the rows in the other. Each column or row transform touches only <code>K</code> or <code>M</code> elements, so the transform no longer has to fit in a single block at all.</p>
+<p>This tutorial requires <strong>cuPQC SDK 0.6.1 or newer</strong>. The staged API changed in 0.6.1 and is not source compatible with 0.6.0; the <a href="#migrating-from-060">migration table</a> at the end lists what moved. cuPQC 0.6.1 targets compute capabilities 8.0, 8.6, 8.7, 8.9, and 9.0, and the Blackwell architectures 10.0, 10.3, 11.0, 12.0, and 12.1, and needs CUDA 13.3 or newer. The example uses the <em>cyclic</em> transform, meaning arithmetic in the ring modulo x<sup>N</sup> - 1; the <a href="../ntt-fhe-negacyclic/">FHE tutorial</a> runs the same staged API on the negacyclic ring.</p>
 <h2 id="step-1-project-setup">Step 1: Project Setup</h2>
 <p>Clone the cuPQC repository:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/NVIDIA/cuPQC.git
@@ -340,148 +340,121 @@
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;iostream&gt;</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;ntt.hpp&gt;</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">cupqc</span><span class="p">;</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cucheck.hpp&gt;</span><span class="w">   </span><span class="c1">// CUDA_CHECK: report the failing call and exit</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="k">using</span><span class="w"> </span><span class="k">namespace</span><span class="w"> </span><span class="nn">cupqc</span><span class="p">;</span>
 </span></code></pre></div>
 <p>The <code>ntt.hpp</code> header provides the NTT descriptor operators, the staged transform entry points, the built-in prime fields, and the precomputed roots of unity.</p>
-<h2 id="step-3-understand-the-staged-decomposition">Step 3: Understand the Staged Decomposition</h2>
-<p>Choose N and the sub-size M up front, since both go into the descriptor as compile-time constants:</p>
+<h2 id="step-3-define-the-staged-ntt-types">Step 3: Define the Staged NTT Types</h2>
+<p>For 32- and 64-bit values, any <code>Size</code> of 8192 or more is staged automatically. There is no operator to add: the descriptor looks exactly like a single-pass one, and the size alone switches it to the stage entry points:</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16384</span><span class="p">;</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_K</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">NTT_M</span><span class="p">;</span><span class="w">  </span><span class="c1">// 64</span>
-</span></code></pre></div>
-<p><code>SubSize&lt;M&gt;</code> splits an N-point NTT into two successive kernel passes with <code>K = N / M</code>:</p>
-<ul>
-<li><strong>Forward stage 1</strong> runs <code>M</code> blocks, each performing a <code>K</code>-point transform over contiguous elements.</li>
-<li><strong>Forward stage 2</strong> runs <code>K</code> blocks, each performing an <code>M</code>-point transform over strided elements.</li>
-</ul>
-<p>The inverse reverses the stage ordering — its stage 1 is the <code>M</code>-point strided pass and its stage 2 is the <code>K</code>-point contiguous pass — and applies the <code>1/N</code> normalization in stage 2. Neither pass ever needs more than <code>max(K, M)</code> elements of shared memory, which for N=16384 with M=256 means 256 elements instead of 16384.</p>
-<p>Staged transforms cover <code>2^14</code> through <code>2^24</code> points, and the allowed <code>SubSize&lt;M&gt;</code> values narrow as N grows, so consult the feature documentation before committing to a pair. This example uses N = 16384 = 2<sup>14</sup>, split as M = 256, K = 64.</p>
-<h2 id="step-4-define-the-staged-ntt-types">Step 4: Define the Staged NTT Types</h2>
-<p>Define one descriptor per direction. The staged behavior comes entirely from adding <code>SubSize&lt;M&gt;()</code> to an otherwise ordinary block-execution NTT descriptor:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">using</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">FORWARD</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">SubSize</span><span class="o">&lt;</span><span class="nc">NTT_M</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">()</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">BlockDim</span><span class="o">&lt;</span><span class="mi">128</span><span class="o">&gt;</span><span class="p">());</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">using</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">INVERSE</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">SubSize</span><span class="o">&lt;</span><span class="nc">NTT_M</span><span class="o">&gt;</span><span class="p">()</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">()</span>
-</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">BlockDim</span><span class="o">&lt;</span><span class="mi">128</span><span class="o">&gt;</span><span class="p">());</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">using</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">FORWARD</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">());</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="k">using</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">INVERSE</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">());</span>
 </span></code></pre></div>
 <p><code>Algorithm&lt;algorithm::NTT&gt;()</code> selects the transform.<br>
 <code>Direction&lt;nttDirection::FORWARD&gt;()</code> and <code>Direction&lt;nttDirection::INVERSE&gt;()</code> pick the direction; the two descriptors are otherwise identical.<br>
-<code>Precision&lt;uint32_t&gt;()</code> selects the coefficient and modulus width. <code>uint16_t</code>, <code>uint32_t</code>, and <code>uint64_t</code> are supported.<br>
-<code>Size&lt;NTT_N&gt;()</code> sets the transform length.<br>
-<code>SubSize&lt;NTT_M&gt;()</code> requests the staged decomposition with sub-size M, which is what makes the stage entry points available.<br>
-<code>Block()</code> with <code>BlockDim&lt;128&gt;()</code> requests block execution with 128 threads per block.</p>
-<p>The descriptors expose the constants used later on: <code>ForwardNTT::Size</code> is N and <code>ForwardNTT::BlockDim</code> is the thread count, so the launch code never has to repeat them.</p>
-<p>Both examples in this directory use KoalaBear, <code>p = 2^31 - 2^24 + 1</code>, which supports NTT sizes up to 2<sup>24</sup>:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cupqc</span><span class="o">::</span><span class="nc">KoalaBear</span><span class="p">;</span><span class="w">                    </span><span class="c1">// KoalaBear prime</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cupqc</span><span class="o">::</span><span class="n">KoalaBear_primitive_root_14</span><span class="p">;</span><span class="w">  </span><span class="c1">// primitive 2^14-th root of unity mod p</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g_inv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">host_modpow</span><span class="p">(</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span><span class="w">  </span><span class="c1">// g^{-1} mod p</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">N_inv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2130576385</span><span class="p">;</span><span class="w">                </span><span class="c1">// (2^14)^{-1} mod p</span>
+<code>Precision&lt;uint32_t&gt;()</code> selects the coefficient and modulus width. Staged transforms support <code>uint32_t</code> and <code>uint64_t</code>.<br>
+<code>Size&lt;NTT_N&gt;()</code> sets the transform length; at 16384 it is staged.<br>
+<code>Block()</code> requests block execution. There is no <code>BlockDim&lt;&gt;</code>: the library picks the block size and exposes it as <code>NTT::block_dim</code>.</p>
+<h2 id="step-4-understand-the-staged-decomposition">Step 4: Understand the Staged Decomposition</h2>
+<p>The library also picks the sub-transform size <code>M</code> for the <code>(Size, Precision)</code> pair and exposes it as <code>NTT::SubSize</code>. Read it back rather than choosing it:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nc">SubSize</span><span class="p">;</span><span class="w">    </span><span class="c1">// the library's sub-transform size (256 here)</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_K</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">NTT_M</span><span class="p">;</span><span class="w">          </span><span class="c1">// 64</span>
 </span></code></pre></div>
-<p><code>KoalaBear_primitive_root_14</code> is one of the precomputed <code>*_primitive_root_S</code> constants for transform size 2<sup>S</sup>. The inverse root is derived on the host with a small modular-exponentiation helper (<code>host_modpow</code>) using Fermat's little theorem, and <code>N_inv</code> is the <code>1/N</code> factor the inverse transform needs.</p>
+<p>Think of the polynomial as a <code>K × M</code> grid stored row by row. The two forward passes are:</p>
+<ul>
+<li><strong>Forward stage 1</strong> runs the <code>M</code> column transforms, each a <code>K</code>-point NTT over a strided column (stride <code>M</code>). A block owns <code>ForwardNTT::stage_1_columns_per_block()</code> adjacent columns.</li>
+<li><strong>Forward stage 2</strong> runs the <code>K</code> row transforms, each an <code>M</code>-point NTT over <code>M</code> consecutive elements. A block owns <code>ForwardNTT::stage_2_rows_per_block()</code> rows.</li>
+</ul>
+<p>The inverse reverses the order: its stage 1 works on the rows and its stage 2 on the columns. A block never holds more than its own columns or rows, so for N=16384, split as M=256 and K=64, each column transform is 64 points and each row transform is 256, instead of 16384.</p>
 <h2 id="step-5-generate-the-twiddle-tables">Step 5: Generate the Twiddle Tables</h2>
-<p>Twiddle generation is identical to the single-pass transform — the staged decomposition reuses the same tables across both of its passes:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">make_twiddles_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">make_twiddles</span><span class="p">(</span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">);</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">transform_twiddles_to_mont_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">transform_twiddles_to_mont</span><span class="p">(</span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">}</span>
+<p>Twiddle generation is identical to the single-pass transform, and both passes share the same table:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">make_twiddles_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">make_twiddles</span><span class="p">(</span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">);</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="p">}</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">twiddles_per_thread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">twiddle_blocks</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="nc">NTT</span><span class="o">::</span><span class="nc">TwiddleSize</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">twiddles_per_thread</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">twiddle_threads</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">twiddles_per_thread</span><span class="p">);</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Generate one table per direction and convert both into the Montgomery domain. This happens once and the tables are then reused for the entire batch:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">scheme_const</span><span class="p">(</span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_twiddles</span><span class="p">,</span><span class="w">     </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">);</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g_inv</span><span class="p">);</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">transform_twiddles_to_mont_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">transform_twiddles_to_mont_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span>
+<p>Generate one table per direction. This happens once and the tables are then reused for the entire batch:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">twiddle_blocks</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_twiddles</span><span class="p">,</span><span class="w">     </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">);</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">twiddle_blocks</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g_inv</span><span class="p">);</span>
 </span></code></pre></div>
-<p>The forward table is built from <code>g</code>, the inverse table from <code>g^-1 mod p</code>. <code>nttConst&lt;uint32_t&gt;</code> bundles the modulus and its derived Montgomery constants; it is constructed on the host from <code>p</code> and passed to the kernels by value.</p>
-<h2 id="step-6-write-the-forward-stage-kernels">Step 6: Write the Forward Stage Kernels</h2>
-<p>Each stage is its own kernel, and each follows the same load, execute, store pattern as the single-pass transform, with stage-qualified entry points. Both kernels take the polynomial base pointer and a <code>batch_id</code>, and use <code>extern __shared__</code> so the workspace size can be chosen per stage at launch time:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">fwd_stage_1_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sdata</span><span class="p">[];</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_1_load_to_mont</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">);</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_1_execute</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">.</span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_1_store</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">}</span>
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>
-</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">fwd_stage_2_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span>
-</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sdata</span><span class="p">[];</span>
-</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_2_load</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_2_execute</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">.</span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">stage_2_store_from_mont</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">);</span>
-</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="p">}</span>
+<p><code>make_twiddles</code> is grid wide, so the threads of the launch split the <code>NTT::TwiddleSize</code> entries between them. The table comes out in Montgomery form and is passed to the stages as is. The forward table is built from <code>g</code>, the inverse table from <code>g^-1 mod p</code>. The example uses KoalaBear, <code>p = 2^31 - 2^24 + 1</code>, which supports NTT sizes up to 2<sup>24</sup>:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cupqc</span><span class="o">::</span><span class="nc">KoalaBear</span><span class="p">;</span><span class="w">                    </span><span class="c1">// KoalaBear prime</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cupqc</span><span class="o">::</span><span class="n">KoalaBear_primitive_root_14</span><span class="p">;</span><span class="w">  </span><span class="c1">// primitive 2^14-th root of unity mod p</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g_inv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">host_modpow</span><span class="p">(</span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span><span class="w">  </span><span class="c1">// g^{-1} mod p</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="c1">// (2^14)^{-1} mod p is computed by the inverse NTT from p; it is not passed in.</span>
 </span></code></pre></div>
-<p>Device transforms operate on Montgomery-domain data, so conversion happens at the memory boundary rather than per operation. Notice where that boundary falls across the two passes: stage 1 converts on the way in with <code>stage_1_load_to_mont</code> but stores with plain <code>stage_1_store</code>, and stage 2 reads with plain <code>stage_2_load</code> and only converts back out with <code>stage_2_store_from_mont</code>. The intermediate result written to global memory between the passes therefore stays in the Montgomery domain, and the round trip through global memory costs no conversions.</p>
-<p>Every stage entry point takes <code>blockIdx.x</code> explicitly. That is how a block learns which sub-transform it owns, and it is what lets the same pointer serve <code>M</code> blocks in stage 1 and <code>K</code> blocks in stage 2. Both stages operate on the same polynomial pointer, and stage 2 reads the output that stage 1 wrote, so the kernel launch order is the dependency.</p>
-<h2 id="step-7-write-the-inverse-stage-kernels">Step 7: Write the Inverse Stage Kernels</h2>
-<p>The inverse kernels mirror the forward ones, with one addition: <code>stage_2_execute</code> takes <code>N_inv</code> and applies the <code>1/N</code> normalization as part of the final pass.</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">inv_stage_1_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="p">,</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sdata</span><span class="p">[];</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_1_load_to_mont</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">);</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_1_execute</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">.</span><span class="n">p</span><span class="p">);</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_1_store</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
-</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="p">}</span>
+<p><code>KoalaBear_primitive_root_14</code> is one of the precomputed <code>*_primitive_root_S</code> constants for transform size 2<sup>S</sup>. The inverse root is derived on the host with a small modular-exponentiation helper (<code>host_modpow</code>) using Fermat's little theorem.</p>
+<h2 id="step-6-write-the-stage-kernels">Step 6: Write the Stage Kernels</h2>
+<p>Each stage call is fused, like the single-pass <code>execute</code>: it reads the block's columns or rows from global memory, transforms them in registers, and writes them back. Because the descriptor selects the direction, one kernel template per stage serves both:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">__launch_bounds__</span><span class="p">(</span><span class="nc">NTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nf">stage_1_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">smem</span><span class="p">[];</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">stage_1_execute</span><span class="p">(</span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">__launch_bounds__</span><span class="p">(</span><span class="nc">NTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="nf">stage_2_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">smem</span><span class="p">[];</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">stage_2_execute</span><span class="p">(</span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>stage_1_execute(data, twiddles, p, smem)</code> and <code>stage_2_execute(...)</code> take the pointer to the whole polynomial, not to the block's part of it. They use <code>blockIdx.x</code> to find which columns or rows the block owns, which is what lets the same pointer serve every block of both passes.<br>
+<code>smem</code> is the stage's dynamic shared-memory work space, sized per stage in the next step.<br></p>
+<p>The input is in normal form, every value in <code>[0, p)</code>, and so is the output; only the twiddle table is in Montgomery form. Stage 2 reads the output stage 1 wrote, so the kernel launch order is the dependency. The forward stage 2 leaves the result in bit-reversed order, and the inverse stage 2 returns natural order with the <code>1/N</code> normalization applied, computed from <code>p</code>.</p>
+<h2 id="step-7-size-the-shared-memory-and-launch-the-passes">Step 7: Size the Shared Memory and Launch the Passes</h2>
+<p>The grid of each pass follows from how many columns or rows a block owns, and each stage has its own shared-memory size. All of it comes off the descriptors:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">;</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_M</span><span class="p">;</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_K</span><span class="p">;</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1">// Launch grids: a block owns several adjacent columns (or rows) of the polynomial.</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fwd_s1_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">M</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">stage_1_columns_per_block</span><span class="p">();</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fwd_s2_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">stage_2_rows_per_block</span><span class="p">();</span>
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">inv_s1_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nf">stage_1_rows_per_block</span><span class="p">();</span>
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">inv_s2_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">M</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nf">stage_2_columns_per_block</span><span class="p">();</span>
 </span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>
-</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">inv_stage_2_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="p">,</span>
-</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">N_inv</span><span class="p">,</span>
-</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sdata</span><span class="p">[];</span>
-</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_2_load</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">);</span>
-</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_2_execute</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">.</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">N_inv</span><span class="p">);</span>
-</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
-</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">stage_2_store_from_mont</span><span class="p">(</span><span class="n">sdata</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">,</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">);</span>
-</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="p">}</span>
+</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="c1">// Shared-memory sizes (in bytes) differ per stage and per direction.</span>
+</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">fwd_s1_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">stage_1_shared_memory_size</span><span class="p">();</span>
+</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">fwd_s2_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">stage_2_shared_memory_size</span><span class="p">();</span>
+</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">inv_s1_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nf">stage_1_shared_memory_size</span><span class="p">();</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">inv_s2_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nf">stage_2_shared_memory_size</span><span class="p">();</span>
 </span></code></pre></div>
-<p>The stage numbering is per direction, not global. <code>InverseNTT</code>'s stage 1 is the <code>M</code>-point strided pass and its stage 2 is the <code>K</code>-point contiguous pass, which is the reverse of the forward ordering. The launch geometry in the next step reflects that.</p>
-<h2 id="step-8-size-the-shared-memory-and-launch-the-passes">Step 8: Size the Shared Memory and Launch the Passes</h2>
-<p>Each stage has its own shared-memory requirement, and there is a separate <code>constexpr</code> helper for each of the four passes. All of them take N, M, and the precision type:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">Size</span><span class="p">;</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_M</span><span class="p">;</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">K</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_K</span><span class="p">;</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">fwd_s1_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fwd_stage_1_ntt_shared_workspace_size</span><span class="o">&lt;</span><span class="nc">N</span><span class="p">,</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">();</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">fwd_s2_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fwd_stage_2_ntt_shared_workspace_size</span><span class="o">&lt;</span><span class="nc">N</span><span class="p">,</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">();</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">inv_s1_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">inv_stage_1_ntt_shared_workspace_size</span><span class="o">&lt;</span><span class="nc">N</span><span class="p">,</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">();</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">inv_s2_smem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">inv_stage_2_ntt_shared_workspace_size</span><span class="o">&lt;</span><span class="nc">N</span><span class="p">,</span><span class="w"> </span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">();</span>
+<p>A kernel that asks for more than 48 KB of dynamic shared memory has to opt in first. The example checks each stage and raises the limit only where it is needed:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fwd_s1_smem</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">48</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1024</span><span class="p">)</span><span class="w"> </span><span class="nc">CUDA_CHECK</span><span class="p">(</span><span class="nf">cudaFuncSetAttribute</span><span class="p">(</span><span class="n">stage_1_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">cudaFuncAttributeMaxDynamicSharedMemorySize</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">fwd_s1_smem</span><span class="p">)));</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1">// ... the same for the other three stage kernels</span>
 </span></code></pre></div>
-<p>Then launch four kernels per polynomial. The grid dimension alternates between <code>M</code> and <code>K</code>, and the pointer offset selects the polynomial:</p>
+<p>Then launch four kernels per polynomial, offsetting by <code>batch_id</code> to select the polynomial:</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">batch_id</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">;</span><span class="w"> </span><span class="n">batch_id</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="n">fwd_stage_1_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="p">,</span><span class="w"> </span><span class="n">fwd_s1_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="n">fwd_stage_2_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="nc">K</span><span class="p">,</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="p">,</span><span class="w"> </span><span class="n">fwd_s2_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">    </span><span class="n">stage_1_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">fwd_s1_blocks</span><span class="p">,</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">,</span><span class="w"> </span><span class="n">fwd_s1_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="n">stage_2_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">fwd_s2_blocks</span><span class="p">,</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">,</span><span class="w"> </span><span class="n">fwd_s2_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
 </span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="n">inv_stage_1_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="nc">K</span><span class="p">,</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="p">,</span><span class="w"> </span><span class="n">inv_s1_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">    </span><span class="n">inv_stage_2_kernel</span><span class="o">&lt;&lt;&lt;</span><span class="nc">M</span><span class="p">,</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nc">BlockDim</span><span class="p">,</span><span class="w"> </span><span class="n">inv_s2_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">scheme_const</span><span class="p">,</span><span class="w"> </span><span class="n">N_inv</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="n">stage_1_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">inv_s1_blocks</span><span class="p">,</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">,</span><span class="w"> </span><span class="n">inv_s1_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">    </span><span class="n">stage_2_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="n">inv_s2_blocks</span><span class="p">,</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">,</span><span class="w"> </span><span class="n">inv_s2_smem</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_data</span><span class="p">,</span><span class="w"> </span><span class="n">d_inv_twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">batch_id</span><span class="p">);</span>
 </span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>Reading down the grid dimensions gives the whole decomposition at a glance: <code>M</code>, <code>K</code> going forward and <code>K</code>, <code>M</code> coming back. Block dimension stays at <code>BlockDim&lt;128&gt;</code> throughout, independent of the grid, so the 128 threads of a block cooperate on whichever sub-transform that block owns.</p>
-<p>In a real application the two forward stages would bracket pointwise operations on the NTT-domain coefficients before the inverse stages run.</p>
-<h2 id="step-9-verify-the-round-trip">Step 9: Verify the Round Trip</h2>
+<p>Reading down the grids gives the whole decomposition at a glance: columns then rows going forward, rows then columns coming back. In a real application the two forward stages would bracket pointwise operations on the NTT-domain coefficients before the inverse stages run.</p>
+<h2 id="step-8-verify-the-round-trip">Step 8: Verify the Round Trip</h2>
 <p>The host code fills the batch with values <code>0, 1, 2, ...</code> reduced mod <code>p</code>, keeps a copy as the reference, runs the round trip on the device, and then compares every coefficient of every polynomial:</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">h_data</span><span class="p">(</span><span class="nc">N</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">batch</span><span class="p">);</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">batch</span><span class="p">;</span><span class="w"> </span><span class="n">b</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -507,30 +480,30 @@
 </span></code></pre></div>
 <p>Because the transform is in place, a successful round trip leaves <code>d_data</code> holding exactly the input again, so <code>INTT(NTT(f)) == f</code> must hold for every coefficient. The count of mismatches is reported rather than just a pass/fail flag, which distinguishes a single bad coefficient from a wholesale failure. <code>main</code> propagates the result so the program exits non-zero on any mismatch:</p>
 <div class="language-cpp highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">staged_ntt_round_trip</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">g_inv</span><span class="p">,</span><span class="w"> </span><span class="n">N_inv</span><span class="p">);</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">staged_ntt_round_trip</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">g_inv</span><span class="p">);</span>
 </span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="n">std</span><span class="o">::</span><span class="n">cout</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"</span><span class="se">\n</span><span class="s">"</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">ok</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"Example completed successfully.</span><span class="se">\n</span><span class="s">"</span>
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">                         </span><span class="o">:</span><span class="w"> </span><span class="s">"Example failed.</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
 </span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="k">return</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nc">EXIT_SUCCESS</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nc">EXIT_FAILURE</span><span class="p">;</span>
 </span></code></pre></div>
-<h2 id="step-10-build-and-run">Step 10: Build and Run</h2>
+<h2 id="step-9-build-and-run">Step 9: Build and Run</h2>
 <p>The Makefile will build all examples in the folder. Run the staged NTT example:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>make
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>./example_staged_ntt
 </span></code></pre></div>
-<p>The Makefile expects the cuPQC SDK at <code>/usr/local/cupqc-sdk</code>, or at a user-specified path set through the <code>CUPQC_SDK_DIR</code> environment variable. cuPQC-NTT is a static library, and it is linked with link-time optimization through <code>-dlto -lcupqc-ntt</code>.</p>
-<p>The shipped library is built for a specific set of transform sizes and sub-sizes. A configuration the type system accepts but the library does not provide compiles cleanly and then fails to link, so a link error is the signal to check your <code>Size&lt;N&gt;</code> and <code>SubSize&lt;M&gt;</code> pair against the supported list rather than to suspect your kernels.</p>
-<h2 id="step-11-understanding-the-output">Step 11: Understanding the Output</h2>
+<p>The Makefile expects the cuPQC SDK at <code>/usr/local/cupqc-sdk</code>, or at a user-specified path set through the <code>CUPQC_SDK_DIR</code> environment variable. It compiles with <code>-dlto -arch=native -std=c++17 --expt-relaxed-constexpr</code>. cuPQC-NTT is a static library, and it is linked with link-time optimization through <code>-dlto -lcupqc-ntt</code>.</p>
+<p>The shipped library is built for a specific set of transform sizes. A configuration the type system accepts but the library does not provide compiles cleanly and then fails to link, so a link error is the signal to check your <code>Size</code> and <code>Precision</code> against the supported list rather than to suspect your kernels.</p>
+<h2 id="step-10-understanding-the-output">Step 10: Understanding the Output</h2>
 <p>Expected output:
 <div class="language-text highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>================================================================
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>Staged Number Theoretic Transform (NTT) Example
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>================================================================
 </span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
 </span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>This example demonstrates a batched staged NTT round-trip using
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>cuPQC SDK. SubSize&lt;M&gt; decomposes one large N-point transform into
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>two kernel passes, so each pass only needs max(M, N/M) elements of
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>shared memory instead of the full N. This is what makes transforms
-</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>larger than a single block's shared memory possible.
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>cuPQC SDK. A large N-point transform is decomposed into two kernel
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>passes around a library-chosen sub-transform size M, so each pass
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>only needs max(M, N/M) elements per block instead of the full N.
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>This is what makes transforms larger than a single block possible.
 </span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>
 </span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>Configuration: N=16384, M=256, K=64, KoalaBear field, block execution
 </span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
@@ -540,22 +513,66 @@
 </span></code></pre></div></p>
 <p>If any coefficient does not survive the round trip, the <code>Round-trip OK</code> line is replaced by <code>Round-trip FAILED: &lt;count&gt; coefficient(s) did not match.</code>, the closing line becomes <code>Example failed.</code>, and the program exits non-zero.</p>
 <h2 id="customization-tips">Customization Tips</h2>
-<h3 id="choose-subsizem-for-your-n">Choose <code>SubSize&lt;M&gt;</code> for Your N</h3>
-<p><code>SubSize&lt;M&gt;</code> is the one parameter that has no single right answer. The pair (N, M) fixes <code>K = N / M</code>, and the per-block shared-memory requirement follows <code>max(K, M)</code>, so the most balanced split — M close to the square root of N — minimizes the peak workspace. N=16384 with M=256 gives K=64 and a peak of 256 elements:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16384</span><span class="p">;</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_M</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_K</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nc">NTT_M</span><span class="p">;</span><span class="w">  </span><span class="c1">// 64</span>
-</span></code></pre></div>
-<p>Balance is not the only consideration, though. M and K also set the two grid dimensions, so a very lopsided split leaves one of the passes with too few blocks to fill the GPU. And the larger your N, the fewer valid <code>SubSize&lt;M&gt;</code> values remain from the ranges listed in Step 3, so check the supported pairs before tuning. Remember that an unsupported pair fails at link time, not compile time.</p>
+<h3 id="let-the-library-choose-m">Let the Library Choose M</h3>
+<p>In 0.6.0 the sub-size was yours to tune with <code>SubSize&lt;M&gt;</code>. In 0.6.1 it is part of the library's configuration for each <code>(Size, Precision)</code> pair, along with the block size and the number of columns and rows per block, and adding <code>SubSize&lt;M&gt;</code> to a descriptor is a compile error. Write your launch code against <code>NTT::SubSize</code>, <code>NTT::block_dim</code>, and the <code>*_per_block()</code> helpers, as this example does, and it stays correct for any supported <code>Size</code>.</p>
 <h3 id="scale-the-batch-size">Scale the Batch Size</h3>
 <p>The batch size is a plain host variable, so raising it needs no descriptor change:</p>
-<div class="language-cpp highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
 </span></code></pre></div>
-<p>Twiddle tables are generated once and shared across the whole batch, so the added cost is the allocation and copy of <code>N * batch</code> coefficients plus four more kernel launches per polynomial. The loop launches those four kernels per <code>batch_id</code> sequentially, which is a good place to look first if you need more throughput from a large batch.</p>
+<p>Twiddle tables are generated once and shared across the whole batch, so the added cost is the allocation and copy of <code>N * batch</code> coefficients plus four more kernel launches per polynomial. Launching four kernels per polynomial is the first thing to change if you need throughput from a large batch: the stage calls only use <code>blockIdx.x</code>, so a 2D grid can cover every polynomial in one launch per stage, with <code>blockIdx.y</code> selecting the polynomial. The <a href="../ntt-fhe-negacyclic/">FHE tutorial</a> does exactly that for 24 RNS limbs.</p>
 <h3 id="change-the-precision">Change the <code>Precision</code></h3>
-<p>Precision works the same way here as in the single-pass case, described in the <a href="../ntt-forward-inverse-transform/">forward and inverse NTT tutorial</a>, with one extra place to keep in step: the staged workspace helpers are parameterized by the element type too, so <code>forward_stage1_ntt_shared_workspace_size&lt;N, M, T&gt;()</code> and its three siblings change along with the descriptors, the <code>nttConst&lt;&gt;</code>, and the host buffers.</p>
+<p>Precision works the same way here as in the single-pass case, described in the <a href="../ntt-forward-inverse-transform/">forward and inverse NTT tutorial</a>. Switch the descriptors, the prime, and the host and device buffers to the new element type together; the sub-size, grids, and shared-memory sizes follow from the descriptor. <code>uint16_t</code> is not available for staged transforms.</p>
 <h3 id="prefer-the-single-pass-transform-for-small-n">Prefer the Single-Pass Transform for Small N</h3>
-<p>The staged API exists for transforms whose working set exceeds one block's shared memory. Below that threshold it only adds cost: two kernel launches instead of one per direction, and a round trip through global memory between the passes. If your N fits in a single block, use the single-pass transform, whose <code>load_to_mont</code>, <code>execute</code>, and <code>store_from_mont</code> calls live in one kernel — see the <a href="../ntt-forward-inverse-transform/">forward and inverse NTT tutorial</a> for that variant. That the staged range starts at <code>2^14</code> is a reasonable indication of where the trade-off begins to pay off.</p>
+<p>Below 8192 points, 32- and 64-bit transforms run in a single pass, with one fused <code>execute</code> call in one kernel. That avoids the second launch and the round trip through global memory between the passes; see the <a href="../ntt-forward-inverse-transform/">forward and inverse NTT tutorial</a> for that variant.</p>
+<h2 id="migrating-from-060">Migrating from 0.6.0</h2>
+<p>If you have staged code written against cuPQC 0.6.0, these are the changes that affect it:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">0.6.0</th>
+<th style="text-align: left;">0.6.1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>stage_{1,2}_load</code> / <code>stage_{1,2}_load_to_mont</code>, <code>stage_{1,2}_execute(sdata, twiddles, p[, N_inv])</code>, <code>stage_{1,2}_store</code> / <code>stage_{1,2}_store_from_mont</code></td>
+<td style="text-align: left;"><code>stage_{1,2}_execute(data, twiddles, p, smem)</code> on the global-memory buffer</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>stage_1_execute_to_mont</code>, <code>stage_2_execute_from_mont</code></td>
+<td style="text-align: left;"><code>stage_{1,2}_execute</code> with <code>ntt_const.p</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>transform_twiddles_to_mont</code></td>
+<td style="text-align: left;">Removed: pass the <code>make_twiddles</code> table as is</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>{fwd,inv}_stage_{1,2}_ntt_shared_workspace_size&lt;N, M, T&gt;()</code></td>
+<td style="text-align: left;"><code>NTT::stage_{1,2}_shared_memory_size()</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SubSize&lt;M&gt;</code></td>
+<td style="text-align: left;">Removed (compile error): read <code>NTT::SubSize</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>M</code> and <code>K</code> blocks per pass</td>
+<td style="text-align: left;"><code>M / stage_1_columns_per_block()</code> and <code>K / stage_2_rows_per_block()</code> blocks (rows then columns for the inverse)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>BlockDim&lt;...&gt;</code> required</td>
+<td style="text-align: left;">Optional: launch with <code>NTT::block_dim</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>make_twiddles</code> launched <code>&lt;&lt;&lt;1, 1&gt;&gt;&gt;</code></td>
+<td style="text-align: left;">Grid wide: launch with as many blocks as needed</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>uint16_t</code> staged transforms</td>
+<td style="text-align: left;">No longer supported</td>
+</tr>
+</tbody>
+</table>
+<p>See the <a href="https://docs.nvidia.com/cuda/cupqc/additional/release_notes.html">release notes</a> for the full list.</p>
 <h2 id="learn-more">Learn More</h2>
 <ul>
 <li><a href="https://github.com/NVIDIA/cuPQC/blob/main/examples/ntt/example_staged_ntt.cu">Example Source Code</a> - Complete staged NTT example implementation</li>
@@ -615,10 +632,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-3-understand-the-staged-decomposition" class="md-nav__link">
+  <a href="#step-3-define-the-staged-ntt-types" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 3: Understand the Staged Decomposition
+        Step 3: Define the Staged NTT Types
       
     </span>
   </a>
@@ -626,10 +643,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-4-define-the-staged-ntt-types" class="md-nav__link">
+  <a href="#step-4-understand-the-staged-decomposition" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 4: Define the Staged NTT Types
+        Step 4: Understand the Staged Decomposition
       
     </span>
   </a>
@@ -648,10 +665,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-6-write-the-forward-stage-kernels" class="md-nav__link">
+  <a href="#step-6-write-the-stage-kernels" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 6: Write the Forward Stage Kernels
+        Step 6: Write the Stage Kernels
       
     </span>
   </a>
@@ -659,10 +676,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-7-write-the-inverse-stage-kernels" class="md-nav__link">
+  <a href="#step-7-size-the-shared-memory-and-launch-the-passes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 7: Write the Inverse Stage Kernels
+        Step 7: Size the Shared Memory and Launch the Passes
       
     </span>
   </a>
@@ -670,10 +687,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-8-size-the-shared-memory-and-launch-the-passes" class="md-nav__link">
+  <a href="#step-8-verify-the-round-trip" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 8: Size the Shared Memory and Launch the Passes
+        Step 8: Verify the Round Trip
       
     </span>
   </a>
@@ -681,10 +698,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-9-verify-the-round-trip" class="md-nav__link">
+  <a href="#step-9-build-and-run" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 9: Verify the Round Trip
+        Step 9: Build and Run
       
     </span>
   </a>
@@ -692,21 +709,10 @@
 </li>
     
       <li class="md-nav__item">
-  <a href="#step-10-build-and-run" class="md-nav__link">
+  <a href="#step-10-understanding-the-output" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Step 10: Build and Run
-      
-    </span>
-  </a>
-  
-</li>
-    
-      <li class="md-nav__item">
-  <a href="#step-11-understanding-the-output" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Step 11: Understanding the Output
+        Step 10: Understanding the Output
       
     </span>
   </a>
@@ -726,10 +732,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#choose-subsizem-for-your-n" class="md-nav__link">
+  <a href="#let-the-library-choose-m" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Choose SubSize&lt;M&gt; for Your N
+        Let the Library Choose M
       
     </span>
   </a>
@@ -771,6 +777,17 @@
         
       </ul>
     </nav>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#migrating-from-060" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Migrating from 0.6.0
+      
+    </span>
+  </a>
   
 </li>
     
@@ -844,10 +861,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../../javascripts/extra.js?h=7da01386"></script>
       

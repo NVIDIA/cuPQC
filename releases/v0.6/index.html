@@ -43,10 +43,10 @@
     
   
 
-      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -71,7 +71,7 @@
     
   
   <script>
-    window.__CUPQC_SDK_VERSION__ = "v0.6.0";
+    window.__CUPQC_SDK_VERSION__ = "v0.6.1";
     window.__CUPQC_GITHUB_REPO__ = "NVIDIA/cuPQC";
   </script>
 
@@ -160,7 +160,7 @@
         
         
         
-        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.0" aria-label="Download cuPQC SDK v0.6.0">SDK v0.6.0</a>
+        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.1" aria-label="Download cuPQC SDK v0.6.1">SDK v0.6.1</a>
         
         
         
@@ -212,7 +212,7 @@
   <div class="cupqc-mobile-nav__meta">
     
     
-    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.0</a>
+    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.1</a>
     
     
     <a href="https://github.com/NVIDIA/cuPQC" class="cupqc-github-link" target="_blank" rel="noopener">Sample Applications</a>
@@ -324,6 +324,10 @@
   <span class="blog-meta-tag blog-meta-tag--sdk">cuPQC SDK v0.6</span>
 </p>
 
+<div class="admonition note">
+<p class="admonition-title">Written for cuPQC 0.6.0</p>
+<p>The cuPQC-NTT code and the <code>SubSize</code> tuning in this post use the 0.6.0 API. In cuPQC 0.6.1, <code>execute</code> works directly on global memory with data in normal form, and the library chooses the block size and the staged sub-transform size. 0.6.1 also adds negacyclic transforms and several polynomials per block. For current code, see the <a href="../../applications/ntt-forward-inverse-transform/">NTT tutorials</a> and the <a href="https://docs.nvidia.com/cuda/cupqc/additional/release_notes.html">release notes</a>.</p>
+</div>
 <p>We're excited to announce cuPQC 0.6, delivering Big Integer Arithmetic (BigInt) and the Number Theoretic Transform (NTT) as foundational math layer primitives specifically built for cryptographic application developers working on NVIDIA GPUs. These libraries are engineered to power the entire cryptographic spectrum, from classical protocols and post-quantum cryptography (PQC) to the massive computational workloads at the core of Zero-Knowledge Proofs (ZKPs) and Fully Homomorphic Encryption (FHE).</p>
 <h2 id="whats-new-in-06">What's New in 0.6</h2>
 <p>Whether you are scaling traditional public-key cryptography like RSA and ECC, implementing post-quantum schemes, or bringing advanced privacy-preserving technologies like ZKPs and FHE to production, you face the same bottleneck: executing millions of multi-precision integer operations and polynomial multiplications at high throughput. Historically, accelerating these workloads on GPUs meant implementing and optimizing custom CUDA kernels from scratch for every specific ring dimension, bit width, and parameter set your schemes require.</p>
@@ -2308,10 +2312,10 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="../../javascripts/extra.js?h=7da01386"></script>
       

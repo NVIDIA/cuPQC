@@ -1,0 +1,724 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <script>
+        (function () {
+          var root = "/cuPQC/".replace(/\/+$/, "");
+          if (root && location.pathname === root) {
+            location.replace(root + "/" + location.search + location.hash);
+          }
+        })();
+      </script>
+      
+      
+        <meta name="description" content="Developer resources for NVIDIA cuPQC SDK">
+      
+      
+      
+        <link rel="canonical" href="https://nvidia.github.io/cuPQC/applications/ntt-multi-prime-rns/">
+      
+      
+        <link rel="prev" href="../ntt-batches-per-block/">
+      
+      
+        <link rel="next" href="../ntt-fhe-negacyclic/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/nvidia-logo.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+  
+    
+      
+        <title>Multi-Prime (RNS) Negacyclic NTT - cuPQC SDK Developer Hub</title>
+      
+    
+  
+
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600&display=swap">
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css?h=84185379">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  
+  <script>
+    window.__CUPQC_SDK_VERSION__ = "v0.6.1";
+    window.__CUPQC_GITHUB_REPO__ = "NVIDIA/cuPQC";
+  </script>
+
+  </head>
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" class="cupqc-section-apps" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="lime">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#tutorial-multi-prime-rns-negacyclic-ntt" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header cupqc-header" data-md-component="header">
+  <nav class="cupqc-topbar" aria-label="Header">
+    <div class="cupqc-topbar__inner">
+      <div class="cupqc-topbar__brand">
+        
+  <img class="cupqc-logo cupqc-logo--dark" src="../../assets/nvidia-logo-white.png" alt="NVIDIA">
+  <img class="cupqc-logo cupqc-logo--light" src="../../assets/nvidia-logo.svg" alt="NVIDIA">
+
+        <span class="cupqc-topbar__divider" aria-hidden="true"></span>
+        <span class="cupqc-topbar__titles">
+          <span class="cupqc-topbar__product">cuPQC SDK</span>
+          <span class="cupqc-topbar__hub">Developer Hub</span>
+        </span>
+      </div>
+
+      <div class="cupqc-topnav">
+        <a href="../.." class="cupqc-topnav__link">Home</a>
+        <a href="../../get-started/" class="cupqc-topnav__link">Get Started</a>
+        <a href="../" class="cupqc-topnav__link is-active">Applications</a>
+        <a href="../../blogs/" class="cupqc-topnav__link">Blog</a>
+        <a href="../../docs-hub/" class="cupqc-topnav__link">Docs</a>
+      </div>
+
+      <div class="cupqc-topbar__meta">
+        
+          
+          <div class="cupqc-theme-switch">
+            <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="lime"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="lime"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+          </div>
+          
+        
+        
+        
+        <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener" title="Download cuPQC SDK v0.6.1" aria-label="Download cuPQC SDK v0.6.1">SDK v0.6.1</a>
+        
+        
+        
+        <a href="https://github.com/NVIDIA/cuPQC" class="cupqc-github-link" target="_blank" rel="noopener" aria-label="Sample Applications on GitHub" title="Sample Applications on GitHub — example code, not the SDK download">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+          <span class="cupqc-github-link__title">Sample Applications</span>
+        </a>
+        
+      </div>
+
+      <button type="button" class="cupqc-topbar__menu md-icon" aria-label="Menu" aria-expanded="false" aria-controls="cupqc-mobile-nav-panel">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+      </button>
+    </div>
+  </nav>
+  
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+  
+  <script>
+    (function () {
+      var p = location.pathname;
+      var b = document.body;
+      if (p === "/" || /\/(cuPQC\/)?(index\.html?)?$/.test(p) || p.endsWith("/cuPQC")) {
+        b.classList.add("cupqc-page-home");
+      } else if (p.includes("get-started")) {
+        b.classList.add("cupqc-page-getstarted");
+      } else if (p.includes("applications")) {
+        b.classList.add("cupqc-section-apps");
+      } else if (p.includes("blogs") || p.includes("releases")) {
+        b.classList.add("cupqc-section-blog");
+      } else if (p.includes("docs-hub")) {
+        b.classList.add("cupqc-page-docs");
+      }
+    })();
+  </script>
+</header>
+<input type="checkbox" id="cupqc-mobile-nav" class="cupqc-mobile-nav__toggle" aria-hidden="true" tabindex="-1">
+<nav class="cupqc-mobile-nav" id="cupqc-mobile-nav-panel" aria-label="Site navigation">
+  <a href="../.." class="cupqc-mobile-nav__link">Home</a>
+  <a href="../../get-started/" class="cupqc-mobile-nav__link">Get Started</a>
+  <a href="../" class="cupqc-mobile-nav__link is-active">Applications</a>
+  <a href="../../blogs/" class="cupqc-mobile-nav__link">Blog</a>
+  <a href="../../docs-hub/" class="cupqc-mobile-nav__link">Docs</a>
+  
+  <div class="cupqc-mobile-nav__meta">
+    
+    
+    <a href="https://developer.nvidia.com/cupqc-download" class="cupqc-version-chip" target="_blank" rel="noopener">SDK v0.6.1</a>
+    
+    
+    <a href="https://github.com/NVIDIA/cuPQC" class="cupqc-github-link" target="_blank" rel="noopener">Sample Applications</a>
+    
+  </div>
+  
+</nav>
+<label class="cupqc-mobile-nav__overlay" for="cupqc-mobile-nav" aria-hidden="true"></label>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+  
+
+          
+  
+    <div class="md-content" data-md-component="content">
+      <article class="md-content__inner">
+        <div class="cupqc-page-shell cupqc-page-shell--apps">
+          <div class="cupqc-apps-layout">
+            <aside class="cupqc-apps-sidebar" aria-label="Applications navigation">
+              
+                
+
+
+
+
+  
+  
+  
+<nav class="cupqc-facets" aria-label="Filter applications">
+  
+  <div class="cupqc-facet-group">
+    <div class="cupqc-facet-group__label" id="cupqc-facet-label-type">Type</div>
+    <div role="group" aria-labelledby="cupqc-facet-label-type">
+      
+      <a href="../" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">12</span>
+      </a>
+      
+      
+      <a href="../?type=Tutorials" class="cupqc-facet-btn is-active" aria-current="true">
+        <span class="cupqc-facet-btn__text">Tutorials</span><span class="cupqc-facet-btn__count">11</span>
+      </a>
+      
+      
+      <a href="../?type=Code%20Samples" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">Code Samples</span><span class="cupqc-facet-btn__count">1</span>
+      </a>
+      
+      
+    </div>
+  </div>
+  
+  <div class="cupqc-facet-group">
+    <div class="cupqc-facet-group__label" id="cupqc-facet-label-primitive">Primitive</div>
+    <div role="group" aria-labelledby="cupqc-facet-label-primitive">
+      
+      <a href="../" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">All</span><span class="cupqc-facet-btn__count">12</span>
+      </a>
+      
+      
+      <a href="../?primitive=Big%20Integer" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">Big Integer</span><span class="cupqc-facet-btn__count">3</span>
+      </a>
+      
+      
+      <a href="../?primitive=NTT" class="cupqc-facet-btn is-active" aria-current="true">
+        <span class="cupqc-facet-btn__text">NTT</span><span class="cupqc-facet-btn__count">5</span>
+      </a>
+      
+      
+      <a href="../?primitive=Hash%20Function" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">Hash Function</span><span class="cupqc-facet-btn__count">2</span>
+      </a>
+      
+      
+      <a href="../?primitive=Merkle%20Tree" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">Merkle Tree</span><span class="cupqc-facet-btn__count">1</span>
+      </a>
+      
+      
+      <a href="../?primitive=PQC%20%28KEM%20/%20DSA%29" class="cupqc-facet-btn">
+        <span class="cupqc-facet-btn__text">PQC (KEM / DSA)</span><span class="cupqc-facet-btn__count">1</span>
+      </a>
+      
+      
+    </div>
+  </div>
+  
+</nav>
+
+              
+            </aside>
+            <div class="cupqc-apps-main md-typeset">
+              
+
+
+  
+  
+
+
+<h1 id="tutorial-multi-prime-rns-negacyclic-ntt">Tutorial: Multi-Prime (RNS) Negacyclic NTT</h1>
+<p>This tutorial walks you through negacyclic polynomial multiplication in residue number system (RNS) form with cuPQC-NTT. You'll find NTT-friendly primes on the host, build one twiddle table per prime, and multiply 8 limbs of degree 1024 in one fused kernel, where each block transforms 4 limbs and every limb uses its own prime. Every limb is then checked against a schoolbook product on the host.</p>
+<p>Lattice cryptography and fully homomorphic encryption multiply polynomials in the ring <code>Z_q[X] / (X^N + 1)</code>, with a coefficient modulus <code>q</code> far wider than a machine word. The standard way to handle the wide modulus is the RNS. Pick <code>q = p_0 p_1 ... p_{L-1}</code> as a product of word-sized primes, and store each polynomial as <code>L</code> <em>limbs</em>, where limb <code>l</code> holds the coefficients mod <code>p_l</code>. Arithmetic then splits into <code>L</code> independent word-sized problems, one per prime, and each one is a natural job for an NTT.</p>
+<p>This tutorial requires <strong>cuPQC SDK 0.6.1 or newer</strong>, the release that introduced negacyclic transforms and <code>BatchesPerBlock</code>. cuPQC 0.6.1 targets compute capabilities 8.0, 8.6, 8.7, 8.9, and 9.0, and the Blackwell architectures 10.0, 10.3, 11.0, 12.0, and 12.1, and needs CUDA 13.3 or newer. It builds on the <a href="../ntt-batches-per-block/">batches-per-block tutorial</a>, which introduces the fused multiplication kernel.</p>
+<h2 id="step-1-project-setup">Step 1: Project Setup</h2>
+<p>Clone the cuPQC repository:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/NVIDIA/cuPQC.git
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>cuPQC/examples/ntt
+</span></code></pre></div>
+<p>The Makefile in this directory compiles all examples, including <code>example_ntt_multi_prime</code>.</p>
+<h2 id="step-2-define-the-negacyclic-ntt-types">Step 2: Define the Negacyclic NTT Types</h2>
+<p>Two operators set this example apart. <code>TransformType&lt;NEGACYCLIC&gt;</code> selects the ring modulo <code>X^N + 1</code>, and <code>BatchesPerBlock&lt;B&gt;</code> packs <code>B</code> limbs into a block:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_N</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1024</span><span class="p">;</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">NTT_B</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span><span class="w">      </span><span class="c1">// limbs per block</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">constexpr</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nc">LIMBS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span><span class="w">      </span><span class="c1">// a multiple of NTT_B: every block is full</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">using</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">FORWARD</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">TransformType</span><span class="o">&lt;</span><span class="n">nttTransformType</span><span class="o">::</span><span class="nc">NEGACYCLIC</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">BatchesPerBlock</span><span class="o">&lt;</span><span class="nc">NTT_B</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">());</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="k">using</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">Algorithm</span><span class="o">&lt;</span><span class="n">algorithm</span><span class="o">::</span><span class="nc">NTT</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Direction</span><span class="o">&lt;</span><span class="n">nttDirection</span><span class="o">::</span><span class="nc">INVERSE</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">TransformType</span><span class="o">&lt;</span><span class="n">nttTransformType</span><span class="o">::</span><span class="nc">NEGACYCLIC</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Precision</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="n">Size</span><span class="o">&lt;</span><span class="nc">NTT_N</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">BatchesPerBlock</span><span class="o">&lt;</span><span class="nc">NTT_B</span><span class="o">&gt;</span><span class="p">()</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">                            </span><span class="o">+</span><span class="w"> </span><span class="nc">Block</span><span class="p">());</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="k">static_assert</span><span class="p">(</span><span class="nc">LIMBS</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nc">NTT_B</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"the per polynomial primes fill whole blocks"</span><span class="p">);</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="k">static_assert</span><span class="p">(</span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">.</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="s">"both directions use the same block size here"</span><span class="p">);</span>
+</span></code></pre></div>
+<p><code>TransformType&lt;nttTransformType::NEGACYCLIC&gt;()</code> selects the negacyclic NTT. The default, <code>CYCLIC</code>, is the ring modulo <code>X^N - 1</code>.<br>
+<code>BatchesPerBlock&lt;NTT_B&gt;()</code> makes one block transform 4 consecutive limbs.<br></p>
+<p>The two <code>static_assert</code>s state what the kernel relies on. The limbs fill whole blocks, and one block size (<code>ForwardNTT::block_dim</code>) serves both directions in the fused kernel.</p>
+<h2 id="step-3-find-ntt-friendly-primes">Step 3: Find NTT-Friendly Primes</h2>
+<p>A negacyclic NTT of size <code>N</code> needs a primitive 2N-th root of unity <code>psi</code>, so every prime must satisfy <code>p = 1 mod 2N</code>. The example searches on the host, downward from <code>2^31</code>, for the largest such primes. It uses a Miller-Rabin test that is deterministic below <code>3,215,031,751</code> with bases 2, 3, 5, and 7:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1">// The `count` largest primes p &lt; 2^31 with p = 1 mod `order` (order a power of two).</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">ntt_primes</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">order</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">count</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">primes</span><span class="p">;</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="mi">1ull</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">31</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">order</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">primes</span><span class="p">.</span><span class="nf">size</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">count</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="o">--</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">order</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nf">is_prime</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">p</span><span class="p">)))</span><span class="w"> </span><span class="n">primes</span><span class="p">.</span><span class="nf">push_back</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">p</span><span class="p">));</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">primes</span><span class="p">;</span>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">}</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="c1">// A primitive order-th root of unity mod p: w = x^((p-1)/order) with w^(order/2) = -1.</span>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="k">static</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">root_of_unity</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">order</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;;</span><span class="w"> </span><span class="n">x</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">host_modpow</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">order</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">);</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nf">host_modpow</span><span class="p">(</span><span class="n">w</span><span class="p">,</span><span class="w"> </span><span class="n">order</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">w</span><span class="p">);</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Custom primes for <code>uint32_t</code> values must stay below <code>2^31</code>, which is where the search starts. For each prime the host derives <code>psi</code>, its inverse, and an <code>nttConst</code>:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">primes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">ntt_primes</span><span class="p">(</span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">N</span><span class="p">,</span><span class="w"> </span><span class="nc">LIMBS</span><span class="p">);</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">psi</span><span class="p">(</span><span class="nc">LIMBS</span><span class="p">),</span><span class="w"> </span><span class="nf">psi_inv</span><span class="p">(</span><span class="nc">LIMBS</span><span class="p">);</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">consts</span><span class="p">;</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">LIMBS</span><span class="p">;</span><span class="w"> </span><span class="n">l</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="n">psi</span><span class="p">[</span><span class="n">l</span><span class="p">]</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">root_of_unity</span><span class="p">(</span><span class="n">primes</span><span class="p">[</span><span class="n">l</span><span class="p">],</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">N</span><span class="p">);</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="n">psi_inv</span><span class="p">[</span><span class="n">l</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="nf">host_modpow</span><span class="p">(</span><span class="n">psi</span><span class="p">[</span><span class="n">l</span><span class="p">],</span><span class="w"> </span><span class="n">primes</span><span class="p">[</span><span class="n">l</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">primes</span><span class="p">[</span><span class="n">l</span><span class="p">]));</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="n">consts</span><span class="p">.</span><span class="nf">emplace_back</span><span class="p">(</span><span class="n">primes</span><span class="p">[</span><span class="n">l</span><span class="p">]);</span><span class="w">   </span><span class="c1">// Montgomery and Barrett constants of p_l</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The primes, roots, and constants are then copied to the device.</p>
+<h2 id="step-4-build-one-twiddle-table-per-limb">Step 4: Build One Twiddle Table per Limb</h2>
+<p>Each limb needs its own table, built from its own prime and <code>psi</code>. The tables sit one after another, <code>TwiddleSize</code> entries apart, the same way the limbs sit <code>N</code> values apart. A 2D grid builds all of them in one launch per direction:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">template</span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">NTT</span><span class="o">&gt;</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">make_twiddles_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">primes</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">roots</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">limb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">blockIdx</span><span class="p">.</span><span class="n">y</span><span class="p">;</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nc">NTT</span><span class="p">().</span><span class="nf">make_twiddles</span><span class="p">(</span><span class="n">twiddles</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">limb</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT</span><span class="o">::</span><span class="nc">TwiddleSize</span><span class="p">,</span><span class="w"> </span><span class="n">primes</span><span class="p">[</span><span class="n">limb</span><span class="p">],</span><span class="w"> </span><span class="n">roots</span><span class="p">[</span><span class="n">limb</span><span class="p">]);</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">}</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="nf">dim3</span><span class="p">(</span><span class="n">twiddle_blocks</span><span class="o">&lt;</span><span class="nc">ForwardNTT</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">LIMBS</span><span class="p">),</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_tw</span><span class="p">,</span><span class="w"> </span><span class="n">d_primes</span><span class="p">,</span><span class="w"> </span><span class="n">d_psi</span><span class="p">);</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="n">make_twiddles_kernel</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;&lt;&lt;&lt;</span><span class="nf">dim3</span><span class="p">(</span><span class="n">twiddle_blocks</span><span class="o">&lt;</span><span class="nc">InverseNTT</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="nc">LIMBS</span><span class="p">),</span><span class="w"> </span><span class="n">twiddle_threads</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">d_itw</span><span class="p">,</span><span class="w"> </span><span class="n">d_primes</span><span class="p">,</span><span class="w"> </span><span class="n">d_psi_inv</span><span class="p">);</span>
+</span></code></pre></div>
+<p><code>make_twiddles</code> is grid wide over the x dimension only. The blocks in one row of the grid (one <code>blockIdx.y</code>) share that limb's table, so the y dimension is free to select the limb.</p>
+<h2 id="step-5-write-the-rns-multiplication-kernel">Step 5: Write the RNS Multiplication Kernel</h2>
+<p>With <code>BatchesPerBlock&lt;B&gt;</code> and <code>B &gt; 1</code>, <code>execute</code> has an overload that takes a pointer to the block's per-limb constants instead of one prime:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nc">NTT</span><span class="p">().</span><span class="nf">execute</span><span class="p">(</span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="n">consts</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span></code></pre></div>
+<p>Polynomial <code>g</code> of the block, at <code>data + g * Size</code>, uses the prime <code>consts[g].p</code> and the table at <code>twiddles + g * TwiddleSize</code>. The kernel passes the block's first limb, first constants, and first table, and the library finds the rest:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">__global__</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">__launch_bounds__</span><span class="p">(</span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="n">block_dim</span><span class="p">.</span><span class="n">x</span><span class="p">)</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nf">rns_poly_mul_kernel</span><span class="p">(</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">,</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">twiddles</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="p">,</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">consts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="k">extern</span><span class="w"> </span><span class="k">__shared__</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">smem</span><span class="p">[];</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">blockIdx</span><span class="p">.</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">ntts_per_block</span><span class="p">();</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">a_blk</span><span class="w">                 </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">;</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">b_blk</span><span class="w">                 </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">;</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">tw_blk</span><span class="w">          </span><span class="o">=</span><span class="w"> </span><span class="n">twiddles</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nc">TwiddleSize</span><span class="p">;</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">itw_blk</span><span class="w">         </span><span class="o">=</span><span class="w"> </span><span class="n">inv_twiddles</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">InverseNTT</span><span class="o">::</span><span class="nc">TwiddleSize</span><span class="p">;</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">nttConst</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">c_blk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">consts</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first</span><span class="p">;</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">execute</span><span class="p">(</span><span class="n">a_blk</span><span class="p">,</span><span class="w"> </span><span class="n">tw_blk</span><span class="p">,</span><span class="w"> </span><span class="n">c_blk</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">    </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">execute</span><span class="p">(</span><span class="n">b_blk</span><span class="p">,</span><span class="w"> </span><span class="n">tw_blk</span><span class="p">,</span><span class="w"> </span><span class="n">c_blk</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span id="__span-6-17"><a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a>
+</span><span id="__span-6-18"><a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">    </span><span class="c1">// Pointwise product of each limb with its own prime (nttConst carries the Barrett constants).</span>
+</span><span id="__span-6-19"><a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">ForwardNTT</span><span class="o">::</span><span class="nf">ntts_per_block</span><span class="p">();</span><span class="w"> </span><span class="n">g</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-6-20"><a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">        </span><span class="nc">ForwardNTT</span><span class="p">().</span><span class="nf">mul</span><span class="p">(</span><span class="n">a_blk</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">,</span><span class="w"> </span><span class="n">b_blk</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">,</span><span class="w"> </span><span class="n">c_blk</span><span class="p">[</span><span class="n">g</span><span class="p">]);</span>
+</span><span id="__span-6-21"><a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">    </span><span class="nf">__syncthreads</span><span class="p">();</span>
+</span><span id="__span-6-23"><a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a>
+</span><span id="__span-6-24"><a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a><span class="w">    </span><span class="nc">InverseNTT</span><span class="p">().</span><span class="nf">execute</span><span class="p">(</span><span class="n">a_blk</span><span class="p">,</span><span class="w"> </span><span class="n">itw_blk</span><span class="p">,</span><span class="w"> </span><span class="n">c_blk</span><span class="p">,</span><span class="w"> </span><span class="n">smem</span><span class="p">);</span>
+</span><span id="__span-6-25"><a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>The structure is the same as the single-prime kernel in the <a href="../ntt-batches-per-block/">batches-per-block tutorial</a>. The only differences are the per-limb overload of <code>execute</code> and passing each limb's own <code>nttConst</code> to <code>mul</code>. The launch is <code>LIMBS / ntts_per_block()</code> blocks, which is 2 here, with <code>ForwardNTT::block_dim</code> threads. The work space is the larger of the two directions' <code>shared_memory_size()</code>.</p>
+<h2 id="step-6-verify-against-the-negacyclic-product">Step 6: Verify Against the Negacyclic Product</h2>
+<p>The host reference is the schoolbook product modulo <code>X^N + 1</code>. A term whose exponent wraps past <code>N</code> is subtracted, because <code>X^N = -1</code>:</p>
+<div class="language-cpp highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">host_negacyclic_mul</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">acc</span><span class="p">(</span><span class="nc">NTT_N</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">prod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">[</span><span class="n">i</span><span class="p">])</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">p</span><span class="p">;</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">)</span><span class="w"> </span><span class="n">acc</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">acc</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">prod</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">p</span><span class="p">;</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">            </span><span class="k">else</span><span class="w">               </span><span class="n">acc</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">acc</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">prod</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">p</span><span class="p">;</span><span class="w">   </span><span class="c1">// X^N = -1</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nc">NTT_N</span><span class="p">;</span><span class="w"> </span><span class="n">k</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">acc</span><span class="p">[</span><span class="n">k</span><span class="p">]);</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Each limb is checked with its own prime, and every coefficient of every limb must match.</p>
+<h2 id="step-7-build-and-run">Step 7: Build and Run</h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>make
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>./example_ntt_multi_prime
+</span></code></pre></div>
+<p>The Makefile expects the cuPQC SDK at <code>/usr/local/cupqc-sdk</code> or at <code>CUPQC_SDK_DIR</code>. It compiles with <code>-dlto -arch=native -std=c++17 --expt-relaxed-constexpr</code> and links <code>-lcupqc-ntt</code>.</p>
+<p>Expected output:
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>================================================================
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>Multi-Prime (RNS) Negacyclic NTT Example
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>================================================================
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>This example multiplies RNS polynomials in Z_q[X] / (X^N + 1),
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>q = p_0 p_1 ... p_{L-1}, the negacyclic ring of lattice cryptography.
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>With BatchesPerBlock&lt;B&gt;, execute takes a prime and a twiddle table
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>per polynomial, so each block transforms B limbs, each with its
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>own prime, in one fused kernel.
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>Configuration: N=1024, 8 limbs, BatchesPerBlock=4, negacyclic
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>N = 1024, 8 limbs (primes 2147473409 .. 2147338241), BatchesPerBlock = 4, block_dim = &lt;block_dim&gt;, 2 blocks
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>Negacyclic RNS products OK: 8 limb(s) of degree 1024 verified.
+</span></code></pre></div></p>
+<p>The primes are the eight largest primes below <code>2^31</code> that are <code>1 mod 2048</code>. The <code>block_dim</code> value is the block size the library picked for this configuration. If any coefficient differs from the schoolbook product, the last line becomes <code>Negacyclic RNS products FAILED: &lt;count&gt; coefficient(s) did not match.</code>, and the program exits non-zero.</p>
+<h2 id="customization-tips">Customization Tips</h2>
+<h3 id="change-the-number-of-limbs">Change the Number of Limbs</h3>
+<p><code>LIMBS</code> is the number of primes, so <code>q</code> grows by about 31 bits with each one. Keep it a multiple of <code>NTT_B</code> so that every block is full, which the <code>static_assert</code> enforces. Nothing else changes: the twiddle launch and the kernel grid both follow from <code>LIMBS</code>.</p>
+<h3 id="use-64-bit-limbs">Use 64-Bit Limbs</h3>
+<p>With <code>Precision&lt;uint64_t&gt;</code>, primes can be up to 62 bits, so fewer limbs cover the same <code>q</code>. Switch the descriptors, the buffers, <code>nttConst&lt;uint64_t&gt;</code>, and the prime search to 64-bit together. The host primality test then needs 128-bit intermediate products, or a set of witnesses that is deterministic for 64-bit inputs.</p>
+<h3 id="scale-to-fhe-sizes">Scale to FHE Sizes</h3>
+<p>FHE schemes use degrees from <code>2^15</code> to <code>2^17</code>. At those sizes the transform is staged, and instead of packing limbs into a block, each limb gets its own row of a 2D grid. The <a href="../ntt-fhe-negacyclic/">FHE tutorial</a> works through <code>N = 2^16</code> with 24 limbs.</p>
+<h2 id="learn-more">Learn More</h2>
+<ul>
+<li><a href="https://github.com/NVIDIA/cuPQC/blob/main/examples/ntt/example_ntt_multi_prime.cu">Example Source Code</a> - Complete multi-prime RNS example</li>
+<li><a href="https://docs.nvidia.com/cuda/cupqc/libraries/cupqc_ntt/cupqc_ntt_usage.html">cuPQC-NTT User Guide</a> - Usage guide with examples</li>
+<li><a href="https://docs.nvidia.com/cuda/cupqc/libraries/cupqc_ntt/cupqc_ntt_api.html">cuPQC-NTT API Reference</a> - Complete API documentation</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+              
+            </div>
+          </div>
+          
+          <aside class="cupqc-page-toc" aria-label="Table of contents">
+            
+
+
+
+
+  
+
+
+<nav class="cupqc-page-toc__nav md-nav md-nav--secondary" aria-label="Table of contents">
+  <div class="cupqc-page-toc__heading">Table of contents</div>
+  <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+    
+      <li class="md-nav__item">
+  <a href="#step-1-project-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Project Setup
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-2-define-the-negacyclic-ntt-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Define the Negacyclic NTT Types
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-3-find-ntt-friendly-primes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Find NTT-Friendly Primes
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-4-build-one-twiddle-table-per-limb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Build One Twiddle Table per Limb
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-5-write-the-rns-multiplication-kernel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Write the RNS Multiplication Kernel
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-6-verify-against-the-negacyclic-product" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: Verify Against the Negacyclic Product
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#step-7-build-and-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Build and Run
+      
+    </span>
+  </a>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#customization-tips" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Customization Tips
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav cupqc-page-toc__sub" aria-label="Customization Tips">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#change-the-number-of-limbs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the Number of Limbs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#use-64-bit-limbs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use 64-Bit Limbs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#scale-to-fhe-sizes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scale to FHE Sizes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+    
+      <li class="md-nav__item">
+  <a href="#learn-more" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learn More
+      
+    </span>
+  </a>
+  
+</li>
+    
+  </ul>
+</nav>
+
+          </aside>
+          
+        </div>
+      </article>
+    </div>
+  
+
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer cupqc-footer">
+  <div class="cupqc-footer__grid">
+    <div class="cupqc-footer__brand">
+      
+      <img src="../../assets/nvidia-logo-white.png" alt="NVIDIA" class="cupqc-footer__logo cupqc-logo cupqc-logo--dark">
+      <img src="../../assets/nvidia-logo.svg" alt="NVIDIA" class="cupqc-footer__logo cupqc-logo cupqc-logo--light">
+      
+      <div class="cupqc-footer__name">cuPQC SDK Developer Hub</div>
+      <p>GPU-accelerated cryptographic math primitives on the NVIDIA CUDA platform.</p>
+    </div>
+    <div class="cupqc-footer__col">
+      <div class="cupqc-footer__label">Product</div>
+      <a href="https://developer.nvidia.com/cupqc" target="_blank" rel="noopener">Product Page</a>
+      <a href="https://developer.nvidia.com/cupqc-download/" target="_blank" rel="noopener">Download SDK</a>
+      <a href="https://docs.nvidia.com/cuda/cupqc/index.html" target="_blank" rel="noopener">Documentation</a>
+    </div>
+    <div class="cupqc-footer__col">
+      <div class="cupqc-footer__label">Developers</div>
+      <a href="https://github.com/NVIDIA/cuPQC" target="_blank" rel="noopener">Sample Applications</a>
+      <a href="https://forums.developer.nvidia.com/c/cuda/cupqc/703" target="_blank" rel="noopener">Developer Forums</a>
+      <a href="https://docs.nvidia.com/cuda/cupqc/introduction/getting_started.html" target="_blank" rel="noopener">Getting Started</a>
+    </div>
+    <div class="cupqc-footer__col">
+      <div class="cupqc-footer__label">Resources</div>
+      <a href="../../blogs/">Blog &amp; Benchmarks</a>
+      <a href="../">Applications</a>
+      <a href="https://docs.nvidia.com/cuda/cupqc/index.html#highlights" target="_blank" rel="noopener">SDK Features</a>
+    </div>
+  </div>
+  <div class="cupqc-footer__legal">
+    <p>© Copyright 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.</p>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "navigation.indexes", "navigation.tracking", "search.highlight", "search.share", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/extra.js?h=7da01386"></script>
+      
+    
+  </body>
+</html>
